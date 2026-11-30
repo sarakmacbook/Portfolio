@@ -1152,7 +1152,7 @@ export default function HoldingsTable({
                           </span>
                         </span>
                       </Link>
-                      {!arranging && (
+                      {arranging && (
                         <BalanceAdjustButton
                           asset={{ id: r.id, name: r.name, symbol: r.symbol, type: r.type, quantity: r.quantity, avgCost: r.avgCost }}
                           compact
