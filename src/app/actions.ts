@@ -423,7 +423,7 @@ export async function recordPurchaseExpense(_prev: ActionState, fd: FormData): P
     const tx = { kind: "withdraw" as const, quantity: amount, price: 1, fee: 0, date };
     const err = await validateWithNewTx(cash.id, "cash", tx);
     if (err) throw new Error(`Insufficient cash in "${cash.name}": ${err}`);
-    await db.insert(transactions).values({ assetId: cash.id, ...tx, note: `Purchase: ${note}`, receipt });
+    await db.insert(transactions).values({ assetId: cash.id, ...tx, note: `Expense: ${note}`, receipt });
     await recomputeAsset(cash.id);
     await recordSnapshot();
   } catch (e) {
