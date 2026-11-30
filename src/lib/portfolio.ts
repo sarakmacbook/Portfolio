@@ -68,8 +68,10 @@ export function ensureSchema() {
           fee double precision NOT NULL DEFAULT 0,
           date date NOT NULL,
           note text NOT NULL DEFAULT '',
+          receipt text NOT NULL DEFAULT '',
           created_at timestamptz NOT NULL DEFAULT now()
         )`);
+      await db.execute(sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt text NOT NULL DEFAULT ''`);
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS snapshots (
           date date PRIMARY KEY,

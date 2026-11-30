@@ -10,6 +10,7 @@ import { DashboardArrangeProvider } from "@/components/dashboard-arrange";
 import HoldingsTable, { type HoldingRow } from "@/components/HoldingsTable";
 import PortfolioValueHeader from "@/components/PortfolioValueHeader";
 import RefreshPricesButton from "@/components/RefreshPricesButton";
+import PurchaseExpenseButton from "@/components/PurchaseExpenseButton";
 import { getAlertSettings } from "@/lib/alerts";
 import { cryptoUnrealizedChange, openingCryptoUnrealized } from "@/lib/daily-crypto";
 import { groupTxsByAsset } from "@/lib/daily-realized";
@@ -228,8 +229,9 @@ export default async function Dashboard() {
             prev={prev}
             change={change}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <RefreshPricesButton />
+            <PurchaseExpenseButton cashAccounts={cashAccounts} />
             {/* Only there while the dashboard is in "Arrange layout" mode. */}
             <AddAssetButton cashAccounts={cashAccounts} folders={foldersForDialog} />
           </div>
@@ -315,6 +317,11 @@ export default async function Dashboard() {
                       </div>
                       <div className="flex shrink-0 items-center gap-4">
                         <span className="font-medium tabular-nums text-slate-900">{money(tx.quantity * tx.price)}</span>
+                        {tx.receipt && (
+                          <a href={tx.receipt} target="_blank" rel="noreferrer" className="text-xs font-medium text-indigo-600 hover:underline">
+                            Receipt
+                          </a>
+                        )}
                         <span className="w-24 text-right text-xs text-slate-400">{fmtDate(tx.date)}</span>
                       </div>
                     </li>

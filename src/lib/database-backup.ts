@@ -53,7 +53,7 @@ export type BackupAsset = Omit<Asset, "priceUpdatedAt" | "createdAt" | "priceSou
   /** Absent in backups written before an asset could be pinned to an exchange. */
   priceSource?: PriceProvider | "";
 };
-export type BackupTransaction = Omit<Transaction, "createdAt"> & { createdAt: string };
+export type BackupTransaction = Omit<Transaction, "createdAt" | "receipt"> & { createdAt: string; receipt?: string };
 export type BackupSnapshot = Snapshot;
 export type BackupPriceSnapshot = PriceSnapshot;
 /** Last figure each exchange reported for an asset — the sync baseline. */
@@ -251,6 +251,10 @@ export function parseBackup(input: unknown): PortfolioBackup {
     if (!(TX_KINDS as readonly string[]).includes(kind)) fail(`Unknown transaction kind "${kind}".`);
     const assetId = idField(row, "assetId");
     if (!assetIds.has(assetId)) fail(`Transaction references asset id ${assetId}, which is not in the backup.`);
+    const receipt = row.receipt === undefined ? "" : stringField(row, "receipt", 1_000_000);
+    if (receipt && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(receipt)) {
+      fail("Transaction receipt must be a JPEG, PNG, or WebP data URL.");
+    }
     return {
       id: idField(row, "id"),
       assetId,
@@ -260,6 +264,7 @@ export function parseBackup(input: unknown): PortfolioBackup {
       fee: numberField(row, "fee"),
       date: dateField(row, "date"),
       note: stringField(row, "note", 1_000),
+      receipt,
       createdAt: timestampField(row, "createdAt"),
     };
   });
