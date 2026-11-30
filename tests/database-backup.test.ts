@@ -16,8 +16,8 @@ const assets: Asset[] = [
   { id: 2, type: "stock", name: "Apple", symbol: "AAPL", cryptoCategory: "volatile", priceSource: "", quantity: 10, avgCost: 100, currentPrice: 150, realizedPnl: 0, notes: "core", priceUpdatedAt: now, createdAt: now },
 ];
 const transactions: Transaction[] = [
-  { id: 1, assetId: 1, kind: "deposit", quantity: 900, price: 1, fee: 0, date: "2026-01-01", note: "", createdAt: now },
-  { id: 2, assetId: 2, kind: "buy", quantity: 10, price: 100, fee: 0, date: "2026-01-01", note: "Opening balance", createdAt: now },
+  { id: 1, assetId: 1, kind: "deposit", quantity: 900, price: 1, fee: 0, date: "2026-01-01", note: "", receipt: "", createdAt: now },
+  { id: 2, assetId: 2, kind: "buy", quantity: 10, price: 100, fee: 0, date: "2026-01-01", note: "Opening balance", receipt: "", createdAt: now },
 ];
 const snapshots: Snapshot[] = [{ date: "2026-01-01", totalValue: 2400, costBasis: 1900, cashValue: 900 }];
 const priceSnapshots: PriceSnapshot[] = [
@@ -50,6 +50,14 @@ test("createBackup emits a versioned document with daily price snapshots that pa
   assert.equal(parsed.tables.assets[1].avgCost, 100);
   assert.equal(parsed.tables.transactions[0].date, "2026-01-01");
   assert.deepEqual(parsed.tables.priceSnapshots, priceSnapshots);
+});
+
+test("receipt images survive backup round-trips, while unsafe receipt URLs are rejected", () => {
+  const backup = JSON.parse(JSON.stringify(validBackup()));
+  backup.tables.transactions[0].receipt = "data:image/png;base64,aGVsbG8=";
+  assert.equal(parseBackup(backup).tables.transactions[0].receipt, "data:image/png;base64,aGVsbG8=");
+  backup.tables.transactions[0].receipt = "javascript:alert(1)";
+  assert.throws(() => parseBackup(backup), /receipt must be a JPEG, PNG, or WebP data URL/);
 });
 
 test("exchange sync baselines travel with the backup and survive a re-parse", () => {

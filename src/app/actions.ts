@@ -401,6 +401,38 @@ export async function ensureDailyLiveSnapshot(): Promise<{ refreshed: number; da
   }
 }
 
+export async function recordPurchaseExpense(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    await ensureSchema();
+    const cashAccountId = Number(str(fd, "cashAccountId"));
+    const [cash] = await db.select().from(assets).where(eq(assets.id, cashAccountId));
+    if (!cash || cash.type !== "cash") throw new Error("Choose a valid cash account");
+    const amount = num(fd, "amount", { required: true, min: 0.01 });
+    const date = validDate(str(fd, "date"));
+    const note = str(fd, "note");
+    if (!note) throw new Error("Add a short description of the purchase");
+
+    const file = fd.get("receipt");
+    let receipt = "";
+    if (file instanceof File && file.size > 0) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Receipt must be a JPEG, PNG, or WebP image");
+      if (file.size > 700_000) throw new Error("Receipt image must be 700 KB or smaller");
+      receipt = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+    }
+
+    const tx = { kind: "withdraw" as const, quantity: amount, price: 1, fee: 0, date };
+    const err = await validateWithNewTx(cash.id, "cash", tx);
+    if (err) throw new Error(`Insufficient cash in "${cash.name}": ${err}`);
+    await db.insert(transactions).values({ assetId: cash.id, ...tx, note: `Purchase: ${note}`, receipt });
+    await recomputeAsset(cash.id);
+    await recordSnapshot();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not record the purchase" };
+  }
+  refresh();
+  return { ok: true, message: "Purchase recorded and cash balance updated.", ts: Date.now() };
+}
+
 export async function addTransaction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   try {
     const assetId = Number(str(fd, "assetId"));

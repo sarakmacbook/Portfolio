@@ -50,6 +50,7 @@ export const transactions = pgTable("transactions", {
   fee: doublePrecision("fee").notNull().default(0),
   date: date("date").notNull(),
   note: text("note").notNull().default(""),
+  receipt: text("receipt").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
