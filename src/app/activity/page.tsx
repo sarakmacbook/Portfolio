@@ -74,6 +74,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                     <td className="whitespace-nowrap px-5 py-3 text-slate-600">
                       {fmtDate(tx.date)}
                       {tx.note && <div className="max-w-[200px] truncate text-xs text-slate-400">{tx.note}</div>}
+                      {tx.receipt && (
+                        <a href={tx.receipt} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-medium text-indigo-600 hover:underline">
+                          View receipt
+                        </a>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${KIND_META[tx.kind].badge}`}>
@@ -133,6 +138,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                   </div>
                 </div>
                 {tx.note && <p className="mt-1 truncate text-xs text-slate-400">{tx.note}</p>}
+                {tx.receipt && (
+                  <a href={tx.receipt} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-medium text-indigo-600 hover:underline">
+                    View receipt
+                  </a>
+                )}
               </li>
             );
           })}

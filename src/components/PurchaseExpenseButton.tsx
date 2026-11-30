@@ -24,9 +24,9 @@ export default function PurchaseExpenseButton({ cashAccounts }: { cashAccounts: 
   return (
     <>
       <button type="button" className="btn-ghost" onClick={() => setOpen(true)}>
-        − Purchased something
+        − Record expense
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Record a purchase">
+      <Modal open={open} onClose={() => setOpen(false)} title="Record an expense">
         {cashAccounts.length === 0 ? (
           <div className="space-y-4">
             <p className="text-sm text-slate-600">Add a cash account before recording a purchase expense.</p>
@@ -45,7 +45,7 @@ export default function PurchaseExpenseButton({ cashAccounts }: { cashAccounts: 
               <input name="amount" type="number" min="0.01" step="0.01" className="input" placeholder="0.00" required />
             </label>
             <label className="block">
-              <span className="label">What did you buy?</span>
+              <span className="label">What was the expense for?</span>
               <input name="note" className="input" maxLength={200} placeholder="Description" required />
             </label>
             <label className="block">
@@ -66,7 +66,7 @@ export default function PurchaseExpenseButton({ cashAccounts }: { cashAccounts: 
               ) : (
                 <>
                   <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-                  <SubmitButton>Save purchase</SubmitButton>
+                  <SubmitButton>Save expense</SubmitButton>
                 </>
               )}
             </div>
