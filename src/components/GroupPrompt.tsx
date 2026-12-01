@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { readFolderLogo } from "@/lib/folder-logo";
-import type { GroupPromptRow, HoldingsGroupRequest } from "@/lib/holdings-group";
+import { defaultGroupSelection, type GroupPromptRow, type HoldingsGroupRequest } from "@/lib/holdings-group";
 import { MAX_FOLDER_NAME_LENGTH, type FolderIconSettings } from "@/lib/holdings-folders";
 import { money } from "@/lib/format";
 import { FolderIcon } from "./ExchangeIcon";
@@ -16,7 +16,7 @@ const NO_ICON: FolderIconSettings = { icon: "auto", glyph: "" };
  * that belong in it — or skip and leave every row ungrouped.
  *
  * Mounted only while it is open, so each sync or import starts from a suggested
- * name and a fully ticked list rather than the last answer.
+ * name and a fresh default selection rather than the last answer.
  */
 export default function GroupPrompt({
   rows,
@@ -42,7 +42,7 @@ export default function GroupPrompt({
   const [icon, setIcon] = useState<FolderIconSettings>(NO_ICON);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(
-    () => new Set(rows.map((row) => row.key)),
+    () => defaultGroupSelection(rows),
   );
   const [preparingLogo, setPreparingLogo] = useState(false);
   const [logoError, setLogoError] = useState("");
@@ -275,6 +275,7 @@ export default function GroupPrompt({
           )}
 
           <p className="border-t border-slate-100 px-3 py-2 text-xs leading-relaxed text-slate-500">
+            Holdings below $1 or without a price are initially unticked; you can select them manually.
             Unticked holdings are still kept — they just stay ungrouped. Select all / Clear applies to
             the rows the filter shows.
           </p>

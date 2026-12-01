@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   MAX_GROUP_KEYS,
   assetRowKey,
+  defaultGroupSelection,
   groupRoomNote,
   importRowKey,
   mergeSyncedHoldings,
@@ -83,4 +84,14 @@ test("synced holdings merge into one row per asset", () => {
   assert.equal(btc.label, "2 exchanges");
   const eth = rows.find((row) => row.key === "asset:9");
   assert.equal(eth?.label, "Binance", "a single exchange is named");
+});
+
+
+test("group selection defaults to holdings worth at least one dollar", () => {
+  const row = (key: string, value: number) => ({ key, value, symbol: key, name: key, label: "" });
+  assert.deepEqual([...defaultGroupSelection([
+    row("below", 0.9999), row("exact", 1), row("above", 2),
+    row("zero", 0), row("negative", -1), row("unknown", NaN), row("infinite", Infinity),
+  ])], ["exact", "above"]);
+  assert.equal(defaultGroupSelection([]).size, 0);
 });

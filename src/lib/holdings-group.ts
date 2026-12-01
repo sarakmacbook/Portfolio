@@ -40,6 +40,12 @@ export type GroupPromptRow = {
   value: number;
 };
 
+/** Initially group only holdings worth at least one dollar. Unpriced rows can
+ * still be selected manually; no holdings are removed by this choice. */
+export function defaultGroupSelection(rows: readonly GroupPromptRow[]): Set<string> {
+  return new Set(rows.filter((row) => Number.isFinite(row.value) && row.value >= 1).map((row) => row.key));
+}
+
 /** Guards against a huge payload; both flows top out well below this. */
 export const MAX_GROUP_KEYS = 500;
 

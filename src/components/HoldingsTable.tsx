@@ -51,6 +51,7 @@ import {
   reorderHoldingsAssetSections,
 } from "@/lib/holdings-sections";
 import { moveKeyTo } from "@/lib/order-list";
+import { holdingsInSelectionRange, parseSelectionRange } from "@/lib/holdings-selection";
 import { DEFAULT_DUST_THRESHOLD_USD, normaliseDustThreshold, splitDust } from "@/lib/wallet-dust";
 import { spamReasonOf, splitSpam } from "@/lib/wallet-spam";
 import { PROVIDER_LABELS, type PriceProvider } from "@/lib/market-prices";
@@ -198,10 +199,12 @@ export default function HoldingsTable({
 
   const [query, setQuery] = useState("");
   const [selecting, setSelecting] = useState(false);
+  const [selectionMin, setSelectionMin] = useState("0");
+  const [selectionMax, setSelectionMax] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [selectionMessage, setSelectionMessage] = useState("");
   const [removingSelected, startRemovingSelected] = useTransition();
-  const selectionActive = selecting && !arranging;
+  const selectionActive = selecting && arranging;
   function toggleSelection(id: number) {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -276,6 +279,8 @@ export default function HoldingsTable({
     setDrop(null);
     setRowDragging(null);
     setRowDrop(null);
+    setSelecting(false);
+    setSelectedIds(new Set());
   }, [arranging]);
 
   const counts = useMemo(() => {
@@ -804,6 +809,12 @@ export default function HoldingsTable({
         matchesFolderFilter(folderFilter, row.id, assignments, folderIds),
       ),
     [dustSplit, folderFilter, assignments, folderIds],
+  );
+
+  const selectionRange = parseSelectionRange(selectionMin, selectionMax);
+  const selectionRows = useMemo(
+    () => holdingsInSelectionRange(folderRows, parseSelectionRange(selectionMin, selectionMax)),
+    [folderRows, selectionMin, selectionMax],
   );
 
   /**
@@ -1507,16 +1518,28 @@ export default function HoldingsTable({
         </div>
       </div>
 
-      {!arranging && <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+      {arranging && <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
         {!selectionActive ? (
           <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium hover:bg-slate-50" onClick={() => { setSelecting(true); setSelectionMessage(""); }}>Select assets</button>
         ) : <>
-          <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50" disabled={removingSelected || folderRows.length === 0} onClick={() => setSelectedIds((current) => {
+          <label className="flex items-center gap-1.5 text-sm text-slate-600">
+            From $
+            <input type="number" min="0" step="any" inputMode="decimal" className="input w-24 py-1.5 text-sm"
+              aria-label="Minimum holding value in dollars" value={selectionMin}
+              disabled={removingSelected} onChange={(event) => setSelectionMin(event.target.value)} />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm text-slate-600">
+            To $
+            <input type="number" min="0" step="any" inputMode="decimal" className="input w-28 py-1.5 text-sm"
+              aria-label="Maximum holding value in dollars" placeholder="Unlimited" value={selectionMax}
+              disabled={removingSelected} onChange={(event) => setSelectionMax(event.target.value)} />
+          </label>
+          <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50" disabled={removingSelected || !selectionRange || selectionRows.length === 0} onClick={() => setSelectedIds((current) => {
             const next = new Set(current);
-            const allSelected = folderRows.every((row) => next.has(row.id));
-            for (const row of folderRows) { if (allSelected) next.delete(row.id); else next.add(row.id); }
+            const allSelected = selectionRows.every((row) => next.has(row.id));
+            for (const row of selectionRows) { if (allSelected) next.delete(row.id); else next.add(row.id); }
             return next;
-          })}>{folderRows.length > 0 && folderRows.every((row) => selectedIds.has(row.id)) ? "Deselect matching" : "Select matching"}</button>
+          })}>{selectionRows.length > 0 && selectionRows.every((row) => selectedIds.has(row.id)) ? "Deselect matching" : "Select matching"}</button>
           <span className="text-sm text-slate-600">{selectedIds.size} selected (including hidden selections)</span>
           <button type="button" className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50" disabled={removingSelected || selectedIds.size === 0} onClick={() => {
             const ids = [...selectedIds];
@@ -1525,6 +1548,7 @@ export default function HoldingsTable({
               try {
                 const result = await removeSelectedHoldings(ids);
                 if (result.error) { setSelectionMessage(result.error); return; }
+                arrange?.onAssetsRemoved(ids);
                 setSelectedIds(new Set());
                 setSelecting(false);
                 setSelectionMessage(`Removed ${result.removed} asset${result.removed === 1 ? "" : "s"}.`);
@@ -1533,7 +1557,9 @@ export default function HoldingsTable({
             });
           }}>{removingSelected ? "Removing…" : "Remove selected"}</button>
           <button type="button" className="px-2 py-1.5 text-sm text-slate-600 hover:underline disabled:opacity-50" disabled={removingSelected} onClick={() => { setSelecting(false); setSelectedIds(new Set()); setSelectionMessage(""); }}>Cancel</button>
-          <span className="w-full text-xs text-slate-500">Select matching includes assets in collapsed groups. Selections remain when filters change.</span>
+          <span className="w-full text-xs text-slate-500">
+            {selectionRange ? `${selectionRows.length} matching the current filters and inclusive value range. Leave the maximum blank for unlimited. All groups are expanded and spam and dust filters are disabled in Arrange. Existing selections remain when the range or filters change.` : "Enter non-negative values with a maximum at least as large as the minimum."}
+          </span>
         </>}
       </div>}
       {selectionMessage && <p role="status" className="mx-4 mt-2 text-sm text-slate-600">{selectionMessage}</p>}
