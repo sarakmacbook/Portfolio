@@ -785,7 +785,7 @@ open live on **Settings → General** (`/settings`). They are deliberately
 separate, because fetching a price and painting a price are different jobs:
 
 - **Update prices in the background** — the on/off switch for the in-app timer,
-  with the interval picker beside it (5 minutes to 12 hours). Off is a real
+  with the interval picker beside it (1 minute to 12 hours). Off is a real
   state: nothing is fetched and the numbers only move when you refresh them
   yourself. The timer pauses while the tab is hidden and catches up on the first
   tick after you come back, so a backgrounded browser is not polling a price
@@ -808,7 +808,7 @@ or the **Refresh prices** button — those keep working whatever the page says.
 | Trigger | When it runs | Sends alerts |
 | --- | --- | --- |
 | **Refresh prices** button (`/prices`) | You click it | No |
-| Open app tab | Every 5–720 minutes while a tab is visible (default 10) | Yes |
+| Open app tab | Every 1–720 minutes while a tab is visible (default 1 for new settings) | Yes |
 | `GET /api/cron/refresh-prices` | Your scheduler | Yes |
 | `GET /api/cron/daily-snapshot` | Existing daily schedules / Vercel Cron | Yes |
 
@@ -1838,6 +1838,14 @@ Under **Settings → API → Exchanges**, connect Bitget with an API key, secret
 passphrase. Create a read-only key with spot account access; do not enable trading
 or withdrawals, and restrict its IP when possible. The integration imports Bitget
 spot assets (available, frozen and locked); funding, futures and earn balances
-are not included. Imported assets use the normal automatic market-price providers,
-not Bitget as a dedicated price feed. Credentials are stored using the same
+are not included. Imported assets prefer Bitget’s public spot order book for pricing, with other
+exchange order books and then DEX prices as fallbacks. Credentials are stored using the same
 exchange credential encryption as the other integrations.
+
+Crypto prices prioritize public exchange order-book midpoints, with DEX prices as
+a fallback. Newly configured installations refresh every minute while a visible
+app tab is open; existing refresh settings are preserved. Configure the interval
+under Settings → Price updates. Updates are periodic and subject to provider
+availability, not guaranteed instantaneous. For unattended updates, configure a
+server cron; the included Vercel cron runs daily. USDT pairs are treated as USD,
+so a USDT depeg can affect portfolio valuations.

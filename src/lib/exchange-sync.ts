@@ -146,8 +146,7 @@ async function findCryptoAsset(symbol: string) {
  */
 async function createCryptoAsset(exchange: ExchangeId, row: ExchangeBalanceRow, warnings: string[]) {
   let price = 0;
-  // Bitget is a balance source, not currently a market-price provider.
-  const priceSource = exchange === "bitget" ? "" : exchange;
+  const priceSource = exchange;
   try {
     price = (await fetchPreferredMarketPrice(priceSource, row.symbol)).price;
   } catch {

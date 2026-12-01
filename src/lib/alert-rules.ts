@@ -163,7 +163,7 @@ export const MIN_THRESHOLD_PCT = 0.5;
 /** Largest threshold the form accepts, in percent. */
 export const MAX_THRESHOLD_PCT = 50;
 /** Shortest in-page background refresh interval, in minutes (below = noise). */
-export const MIN_REFRESH_MINUTES = 5;
+export const MIN_REFRESH_MINUTES = 1;
 /** Longest background refresh interval, in minutes (12 hours). */
 export const MAX_REFRESH_MINUTES = 720;
 /**
@@ -171,7 +171,7 @@ export const MAX_REFRESH_MINUTES = 720;
  * inside MIN_REFRESH_MINUTES–MAX_REFRESH_MINUTES so the picker can never
  * produce a value the parser rejects.
  */
-export const REFRESH_INTERVAL_OPTIONS = [5, 10, 15, 30, 60, 120, 360, 720] as const;
+export const REFRESH_INTERVAL_OPTIONS = [1, 5, 10, 15, 30, 60, 120, 360, 720] as const;
 
 /**
  * Used for a database row that has never been written, and by tests. The update
@@ -217,7 +217,7 @@ export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
   thresholdPct: 5,
   window: "day",
   channels: ["push", "telegram"],
-  backgroundRefreshMinutes: 10,
+  backgroundRefreshMinutes: 1,
   // Prices normally appear as soon as they are fetched; the silent mode is the
   // deliberate choice, so it starts switched on.
   autoRefresh: true,

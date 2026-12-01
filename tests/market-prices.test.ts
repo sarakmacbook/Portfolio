@@ -31,7 +31,7 @@ function stubFetch(handler: (url: string) => Response | null) {
 }
 
 test("an asset's exchange is stored, normalised, and readable", () => {
-  assert.deepEqual(CEX_PROVIDERS, ["bybit", "okx", "binance", "coinbase", "kraken"]);
+  assert.deepEqual(CEX_PROVIDERS, ["bybit", "okx", "binance", "bitget", "coinbase", "kraken"]);
   assert.equal(parsePriceSource("binance"), "binance");
   assert.equal(parsePriceSource(" Binance "), "binance");
   assert.equal(parsePriceSource("dexscreener"), "dexscreener");
@@ -146,4 +146,32 @@ test("no exchange pricing the symbol is a clear error, not a silent zero", async
     /No exchange returned a price for NOPE — Coinbase Exchange was tried first/,
   );
   await assert.rejects(() => fetchPreferredMarketPrice("", "NOPE"), /No exchange returned a price for NOPE/);
+});
+
+test("Bitget public order book provides a midpoint and rejects errors", async () => {
+  let requested = "";
+  stubFetch((url) => {
+    requested = url;
+    return json({ code: "00000", data: { bids: [["99", "2"]], asks: [["101", "3"]] } });
+  });
+  assert.equal(await fetchMarketPrice("bitget", "ETH", "USDT"), 100);
+  assert.match(requested, /api\/v2\/spot\/market\/orderbook\?symbol=ETHUSDT&type=step0&limit=1/);
+  stubFetch(() => json({ code: "40001", data: { bids: [["99"]], asks: [["101"]] } }));
+  await assert.rejects(() => fetchMarketPrice("bitget", "ETH", "USDT"));
+});
+
+test("automatic pricing prioritizes exchange order books over DEX and falls back when needed", async () => {
+  const calls: string[] = [];
+  stubFetch((url) => {
+    calls.push(url);
+    if (url.includes("api.bitget.com")) return json({ code: "00000", data: { bids: [["99"]], asks: [["101"]] } });
+    if (url.includes("dexscreener")) return json({ pairs: [{ baseToken: { symbol: "ETH" }, priceUsd: "150", liquidity: { usd: 1000 } }] });
+    return json({}, false, 503);
+  });
+  assert.deepEqual(await fetchPreferredMarketPrice("", "ETH"), { price: 100, provider: "bitget" });
+  assert.ok(!calls.some((url) => url.includes("dexscreener")));
+  stubFetch((url) => url.includes("dexscreener")
+    ? json({ pairs: [{ baseToken: { symbol: "ETH" }, priceUsd: "150", liquidity: { usd: 1000 } }] })
+    : json({}, false, 503));
+  assert.deepEqual(await fetchPreferredMarketPrice("", "ETH"), { price: 150, provider: "dexscreener" });
 });
