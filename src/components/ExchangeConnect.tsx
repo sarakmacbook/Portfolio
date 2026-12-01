@@ -179,7 +179,7 @@ function ConnectForm({
             className="input mt-1 w-full font-mono text-xs"
           />
         </label>
-        {exchange === "okx" && (
+        {(exchange === "okx" || exchange === "bitget") && (
           <label className="block text-xs font-medium text-slate-600" htmlFor={fieldId("passphrase")}>
             Passphrase
             <input
@@ -311,9 +311,9 @@ export default function ExchangeConnect({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Exchanges</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Connect Binance, OKX or Bybit with a <strong>read-only</strong> API key and import your spot balances.
+            Connect Binance, OKX, Bybit or Bitget with a <strong>read-only</strong> API key and import your spot balances.
             Imported units are booked into your portfolio as deposits, so cost basis, P/L and Activity stay
-            accurate — and syncing again only applies what changed.
+            accurate — and syncing again only applies what changed. Bitget imports spot assets only; funding, futures and earn balances are not included.
           </p>
         </div>
         {connectedCount > 0 && (
