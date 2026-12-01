@@ -23,6 +23,7 @@ import {
   type HoldingFolder,
 } from "@/lib/holdings-folders";
 import { syncSectionsWithFolders } from "@/lib/holdings-sections";
+import { removeAssetsFromLayout } from "@/lib/holdings-selection";
 import GripIcon from "./GripIcon";
 import { useDashboardArrange } from "./dashboard-arrange";
 import { HoldingsArrangeProvider } from "./holdings-arrange";
@@ -154,6 +155,19 @@ export default function DashboardLayout({
     setSections((prev) => syncSectionsWithFolders(prev, next));
   }, [folders]);
 
+  const onAssetsRemoved = useCallback((ids: number[]) => {
+    const current = removeAssetsFromLayout({ assetOrder, sections, folders, assignments }, ids);
+    const saved = removeAssetsFromLayout({ assetOrder: savedAssetOrder.current, sections: savedSections.current, folders: savedFolders.current, assignments: savedAssignments.current }, ids);
+    setAssetOrder(current.assetOrder);
+    setSections(current.sections);
+    setFolders(current.folders);
+    setAssignments(current.assignments);
+    savedAssetOrder.current = saved.assetOrder;
+    savedSections.current = saved.sections;
+    savedFolders.current = saved.folders;
+    savedAssignments.current = saved.assignments;
+  }, [assetOrder, sections, folders, assignments]);
+
   const holdingsArrange = useMemo(
     () => ({
       arranging,
@@ -169,8 +183,9 @@ export default function DashboardLayout({
       onSectionDragChange: setSectionDrag,
       assignments,
       onAssignmentsChange: setAssignments,
+      onAssetsRemoved,
     }),
-    [arranging, categoryOrder, assetOrder, folders, sections, sectionDrag, assignments, changeFolders],
+    [arranging, categoryOrder, assetOrder, folders, sections, sectionDrag, assignments, changeFolders, onAssetsRemoved],
   );
 
   function clearDrag() {
@@ -319,7 +334,7 @@ export default function DashboardLayout({
             <p className="mr-auto text-xs font-medium text-indigo-700">
               Drag a card header to move it, use ▲ / ▼ or ◀ / ▶, shuffle the stat cards, the Holdings
               category tabs, folders and the holdings themselves, file a holding into a folder, and edit
-              any stat label. Nothing changes until you save — but outside this mode you can drag a
+              any stat label. Layout changes wait until you save; removing assets takes effect immediately. Outside this mode you can drag a
               holding straight onto a folder and it is saved immediately.
             </p>
             <button type="button" className="btn-ghost" onClick={cancelArranging} disabled={saving}>
@@ -340,7 +355,7 @@ export default function DashboardLayout({
               onClick={startArranging}
               title="Move the dashboard cards up or down"
             >
-              ⇅ Arrange layout
+              ⇅ Arrange
             </button>
           </>
         )}

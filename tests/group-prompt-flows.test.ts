@@ -162,7 +162,7 @@ test("the dialog asks for a name, a logo, and lets the user skip", () => {
 
 test("the dialog ticks, filters and re-selects the offered holdings", () => {
   const prompt = read("src/components/GroupPrompt.tsx");
-  assert.ok(prompt.includes("() => new Set(rows.map((row) => row.key))"), "everything is ticked by default");
+  assert.ok(prompt.includes("() => defaultGroupSelection(rows)"), "the default selection uses holding values");
   assert.ok(prompt.includes("type=\"checkbox\""), "every holding has a tick box");
   assert.ok(prompt.includes("Select all") && prompt.includes("Clear"), "the list can be selected at once");
   assert.ok(prompt.includes("Filter by symbol, name or source"), "the list can be filtered");

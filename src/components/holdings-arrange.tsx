@@ -35,6 +35,8 @@ export type HoldingsArrangeState = {
   /** Which folder each holding is filed in (`assetId → folderId`). */
   assignments: FolderAssignments;
   onAssignmentsChange: (next: FolderAssignments) => void;
+  /** Reconcile pending and saved layout state after an immediate asset deletion. */
+  onAssetsRemoved: (ids: number[]) => void;
 };
 
 /**
