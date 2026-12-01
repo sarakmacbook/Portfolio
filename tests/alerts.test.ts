@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 test("parseAlertSettings falls back to defaults and honours stored values", () => {
-  assert.equal(DEFAULT_ALERT_SETTINGS.backgroundRefreshMinutes, 10);
+  assert.equal(DEFAULT_ALERT_SETTINGS.backgroundRefreshMinutes, 1);
   assert.deepEqual(parseAlertSettings({}), DEFAULT_ALERT_SETTINGS);
 
   const parsed = parseAlertSettings({
@@ -132,7 +132,8 @@ test("invalid settings fall back instead of breaking the page", () => {
   assert.equal(parseThresholdPct("0.5"), 0.5);
 
   assert.equal(parseRefreshMinutes("0"), 0);
-  assert.equal(parseRefreshMinutes("3"), null);
+  assert.equal(parseRefreshMinutes("-1"), null);
+  assert.equal(parseRefreshMinutes("1"), 1);
   assert.equal(parseRefreshMinutes("1440"), null);
   assert.equal(parseRefreshMinutes("15"), 15);
 

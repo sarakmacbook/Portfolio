@@ -12,7 +12,7 @@ import { PRICE_SETTINGS_CHANGED_EVENT } from "@/lib/price-update-events";
 import { SubmitButton } from "./ui";
 
 function intervalLabel(minutes: number): string {
-  if (minutes < 60) return `every ${minutes} minutes`;
+  if (minutes < 60) return `every ${minutes} minute${minutes === 1 ? "" : "s"}`;
   const hours = minutes / 60;
   return `every ${hours} hour${hours === 1 ? "" : "s"}`;
 }
@@ -76,7 +76,7 @@ export default function PriceUpdatesSettings({
 
       <h2 className="text-sm font-semibold text-slate-900">Price updates</h2>
       <p className="mt-1 text-xs text-slate-500">
-        Keep live prices moving while the app is open. If you schedule this from the server instead
+        Exchange order-book midpoints are prioritized for crypto; DEX prices are a fallback. Updates are periodic, not guaranteed real-time, while the app is open. If you schedule this from the server instead
         (cron or a systemd timer), you can leave both switches off.
       </p>
 
@@ -113,7 +113,7 @@ export default function PriceUpdatesSettings({
           >
             {REFRESH_INTERVAL_OPTIONS.map((option) => (
               <option key={option} value={option}>
-                Every {option < 60 ? `${option} minutes` : `${option / 60} hour${option === 60 ? "" : "s"}`}
+                Every {option < 60 ? `${option} minute${option === 1 ? "" : "s"}` : `${option / 60} hour${option === 60 ? "" : "s"}`}
               </option>
             ))}
           </select>

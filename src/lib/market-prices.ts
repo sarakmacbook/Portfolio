@@ -1,13 +1,14 @@
-export const PRICE_PROVIDERS = ["bybit", "okx", "binance", "coinbase", "kraken", "dexscreener"] as const;
+export const PRICE_PROVIDERS = ["bybit", "okx", "binance", "bitget", "coinbase", "kraken", "dexscreener"] as const;
 export type PriceProvider = (typeof PRICE_PROVIDERS)[number];
 
 /** Centralised exchanges with public spot order books — what a crypto asset can be pinned to. */
-export const CEX_PROVIDERS = ["bybit", "okx", "binance", "coinbase", "kraken"] as const;
+export const CEX_PROVIDERS = ["bybit", "okx", "binance", "bitget", "coinbase", "kraken"] as const;
 
 export const PROVIDER_LABELS: Record<PriceProvider, string> = {
   bybit: "Bybit",
   okx: "OKX",
   binance: "Binance",
+  bitget: "Bitget",
   coinbase: "Coinbase Exchange",
   kraken: "Kraken",
   dexscreener: "DexScreener (DEX)",
@@ -100,6 +101,11 @@ export async function fetchMarketPrice(provider: PriceProvider, rawSymbol: strin
       const data = await getJson(`https://api.binance.com/api/v3/depth?symbol=${symbol}${marketQuote}&limit=5`);
       return midPrice(data?.bids?.[0]?.[0], data?.asks?.[0]?.[0]);
     }
+    case "bitget": {
+      const data = await getJson(`https://api.bitget.com/api/v2/spot/market/orderbook?symbol=${symbol}${marketQuote}&type=step0&limit=1`);
+      if (data?.code !== "00000") throw new Error("Bitget order book unavailable");
+      return midPrice(data?.data?.bids?.[0]?.[0], data?.data?.asks?.[0]?.[0]);
+    }
     case "coinbase": {
       const pairQuote = quote === "USDT" ? "USDT" : "USD";
       const data = await getJson(`https://api.exchange.coinbase.com/products/${symbol}-${pairQuote}/book?level=1`);
@@ -129,7 +135,7 @@ export async function fetchMarketPrice(provider: PriceProvider, rawSymbol: strin
  * the market the user chose. If that exchange does not list the pair (or is
  * briefly down) the remaining providers are raced in parallel, so a stale
  * holding never blocks on six timeouts in a row. Assets without a preference
- * keep the old "fastest provider wins" behaviour. The provider that answered is
+ * race centralized order books first, then use the DEX only as a fallback. The provider that answered is
  * returned so screens can say where a price came from instead of guessing.
  */
 export async function fetchPreferredMarketPrice(
@@ -151,23 +157,26 @@ export async function fetchPreferredMarketPrice(
     );
   };
 
-  if (!preferred) {
+  // An explicitly selected provider wins. Otherwise prioritize exchange order
+  // books; a fast DEX search must not beat a valid centralized market quote.
+  if (preferred) {
     try {
-      return await Promise.any(PRICE_PROVIDERS.map(attempt));
+      return await attempt(preferred);
     } catch {
-      throw unavailable();
+      // Try the remaining centralized order books before the DEX fallback.
     }
   }
-
+  const exchanges = CEX_PROVIDERS.filter((provider) => provider !== preferred);
   try {
-    return await attempt(preferred);
+    return await Promise.any(exchanges.map(attempt));
   } catch {
-    // Pinned exchange has no such pair (or is down): fall back to the rest.
-  }
-  const others = PRICE_PROVIDERS.filter((provider) => provider !== preferred);
-  try {
-    return await Promise.any(others.map(attempt));
-  } catch {
+    if (preferred !== "dexscreener") {
+      try {
+        return await attempt("dexscreener");
+      } catch {
+        // Preserve the existing price when no source provides a quote.
+      }
+    }
     throw unavailable();
   }
 }

@@ -100,8 +100,8 @@ export default function BackgroundRefresh() {
         document.removeEventListener("visibilitychange", onVisibilityChange);
         return;
       }
-      const ms = Math.max(5, config.minutes) * 60_000;
-      initial = setTimeout(run, 5_000);
+      const ms = Math.max(1, config.minutes) * 60_000;
+      initial = setTimeout(run, 1_000);
       interval = setInterval(run, ms);
       document.addEventListener("visibilitychange", onVisibilityChange);
     }

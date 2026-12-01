@@ -16,6 +16,7 @@ export const EXCHANGE_BRAND_COLORS: Record<PriceProvider, string> = {
   binance: "#f0b90b",
   okx: "#111827",
   bybit: "#f7a600",
+  bitget: "#00b7c7",
   coinbase: "#0052ff",
   kraken: "#5741d9",
   dexscreener: "#1f6bff",
@@ -51,6 +52,8 @@ export function ExchangeMark({ provider }: { provider: PriceProvider }) {
           <rect x="20" y="9" width="6" height="13.8" rx="1.5" fill="#17181e" />
         </svg>
       );
+    case "bitget":
+      return <span aria-hidden="true" className="text-xs font-bold text-white">BG</span>;
     case "coinbase":
       return (
         <svg viewBox="0 0 32 32" className="h-[70%] w-[70%]" aria-hidden="true">

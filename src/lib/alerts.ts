@@ -60,7 +60,6 @@ export async function getAlertSettings(): Promise<AlertSettings> {
   for (const row of rows) values[row.key] = row.value;
   if (values[REFRESH_10M_MIGRATED_KEY] !== "true") {
     if (
-      !values[SETTING_KEYS.backgroundRefreshMinutes] ||
       values[SETTING_KEYS.backgroundRefreshMinutes] === "15"
     ) {
       values[SETTING_KEYS.backgroundRefreshMinutes] = "10";
