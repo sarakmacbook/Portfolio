@@ -120,7 +120,7 @@ export const exchangeBalances = pgTable(
     assetId: integer("asset_id")
       .notNull()
       .references(() => assets.id, { onDelete: "cascade" }),
-    /** Exchange id — see EXCHANGE_IDS ("binance" | "okx" | "bybit"). */
+    /** Exchange id — see EXCHANGE_IDS ("binance" | "okx" | "bybit" | "bitget"). */
     exchange: text("exchange").notNull(),
     /** Units held there at the last sync (free + locked / wallet balance). */
     quantity: doublePrecision("quantity").notNull(),

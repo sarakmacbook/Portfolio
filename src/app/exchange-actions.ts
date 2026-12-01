@@ -98,8 +98,8 @@ export async function saveExchangeKeyAction(
     if (!looksLikeApiSecret(secret)) {
       throw new Error("That does not look like an API secret — check for spaces or a partial paste.");
     }
-    if (exchange === "okx" && !passphrase) {
-      throw new Error("OKX also needs the passphrase you set when creating the key.");
+    if ((exchange === "okx" || exchange === "bitget") && !passphrase) {
+      throw new Error(`${label} also needs the passphrase you set when creating the key.`);
     }
     const accountType = exchange === "bybit" ? requestedAccountType || "UNIFIED" : "";
     if (exchange === "bybit" && !["UNIFIED", "SPOT", "CONTRACT"].includes(accountType)) {
@@ -110,7 +110,7 @@ export async function saveExchangeKeyAction(
       exchange,
       apiKey,
       secret,
-      passphrase: exchange === "okx" ? passphrase : "",
+      passphrase: exchange === "okx" || exchange === "bitget" ? passphrase : "",
       accountType,
       savedAt: new Date().toISOString(),
     };

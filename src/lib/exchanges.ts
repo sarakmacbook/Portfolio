@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import type { ExchangeCredentials } from "@/lib/exchange-credentials";
 
 /**
- * Read-only balance imports from Binance, OKX and Bybit.
+ * Read-only balance imports from Binance, OKX, Bybit and Bitget.
  *
  * Only public documentation endpoints are used — no orders, no transfers, no
  * withdrawals. Signing and request building are pure functions so they can be
@@ -10,13 +10,14 @@ import type { ExchangeCredentials } from "@/lib/exchange-credentials";
  * response shapes loosely enough to survive the exchanges adding fields.
  */
 
-export const EXCHANGE_IDS = ["binance", "okx", "bybit"] as const;
+export const EXCHANGE_IDS = ["binance", "okx", "bybit", "bitget"] as const;
 export type ExchangeId = (typeof EXCHANGE_IDS)[number];
 
 export const EXCHANGE_LABELS: Record<ExchangeId, string> = {
   binance: "Binance",
   okx: "OKX",
   bybit: "Bybit",
+  bitget: "Bitget",
 };
 
 /** Where the read-only key was created, shown next to the form. */
@@ -24,6 +25,7 @@ export const EXCHANGE_KEY_HELP: Record<ExchangeId, string> = {
   binance: "Binance → API Management → Create API → enable only “Enable Reading”. Restrict to your IP if you can.",
   okx: "OKX → Profile → API → Create V5 API key → Read Only, and note the passphrase you set.",
   bybit: "Bybit → API → Create New Key → System-generated → Read-Only permission.",
+  bitget: "Bitget → API Management → Create API key → select read-only permissions, and note the passphrase. Restrict IP access if possible.",
 };
 
 export const REQUEST_TIMEOUT_MS = 12_000;
@@ -201,6 +203,40 @@ export function parseBybitBalances(payload: unknown): ExchangeBalanceRow[] {
   );
 }
 
+// Bitget V2 spot assets: timestamp + GET + request path, HMAC-SHA256 base64.
+export function bitgetSignature(secret: string, timestamp: string, requestPath: string): string {
+  return hmac(secret, `${timestamp}GET${requestPath}`, "base64");
+}
+
+export function bitgetBalanceRequest(credentials: ExchangeCredentials, now = Date.now()): ExchangeRequest {
+  const path = "/api/v2/spot/account/assets";
+  const timestamp = timestampMs(now);
+  return {
+    url: `https://api.bitget.com${path}`,
+    init: {
+      method: "GET",
+      headers: {
+        "ACCESS-KEY": credentials.apiKey,
+        "ACCESS-SIGN": bitgetSignature(credentials.secret, timestamp, path),
+        "ACCESS-TIMESTAMP": timestamp,
+        "ACCESS-PASSPHRASE": credentials.passphrase,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    },
+  };
+}
+
+/** Spot assets only; funding, futures and earn balances are not included. */
+export function parseBitgetBalances(payload: unknown): ExchangeBalanceRow[] {
+  const data = (payload as { data?: unknown })?.data;
+  if (!Array.isArray(data)) return [];
+  return collect(data.map((row) => ({
+    symbol: String(row.coin ?? ""),
+    quantity: Number(row.available) + Number(row.frozen) + Number(row.locked),
+  })));
+}
+
 /** Shared cleanup: uppercase tickers, drop dust/zeros/duplicates. */
 function collect(rows: Array<{ symbol: string; quantity: number }>): ExchangeBalanceRow[] {
   const bySymbol = new Map<string, number>();
@@ -261,6 +297,8 @@ function parseBalances(exchange: ExchangeId, payload: unknown): ExchangeBalanceR
       return parseOkxBalances(payload);
     case "bybit":
       return parseBybitBalances(payload);
+    case "bitget":
+      return parseBitgetBalances(payload);
   }
 }
 
@@ -270,6 +308,13 @@ function isSuccessPayload(exchange: ExchangeId, payload: unknown): boolean {
   if (exchange === "binance") return Array.isArray(record.balances);
   if (exchange === "okx") return String(record.code ?? "0") === "0";
   if (exchange === "bybit") return Number(record.retCode ?? 0) === 0;
+  if (exchange === "bitget") return record.code === "00000" && Array.isArray(record.data) && record.data.every((row: unknown) => {
+    if (!row || typeof row !== "object") return false;
+    const item = row as Record<string, unknown>;
+    return typeof item.coin === "string" && item.coin.trim().length > 0 &&
+      [item.available, item.frozen, item.locked].every((value) =>
+        (typeof value === "string" && value.trim() !== "" || typeof value === "number") && Number.isFinite(Number(value)) && Number(value) >= 0);
+  });
   return false;
 }
 
@@ -284,7 +329,9 @@ export async function fetchExchangeBalances(
       ? binanceBalanceRequest(credentials, now)
       : exchange === "okx"
         ? okxBalanceRequest(credentials, now)
-        : bybitBalanceRequest(credentials, now);
+        : exchange === "bybit"
+          ? bybitBalanceRequest(credentials, now)
+          : bitgetBalanceRequest(credentials, now);
 
   let response: Response;
   try {

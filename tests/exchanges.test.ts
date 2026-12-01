@@ -355,3 +355,32 @@ test("sync results read like a sentence", () => {
   assert.equal(describeSyncResult({ ...base, reported: 0 }), "Binance: no balances found.");
   assert.equal(describeSyncResult({ ...base, closed: ["DOGE"] }), "Binance: removed DOGE.");
 });
+
+test("Bitget signs its read-only spot request and sends the passphrase", async () => {
+  const { bitgetBalanceRequest, bitgetSignature } = await import("../src/lib/exchanges");
+  const path = "/api/v2/spot/account/assets";
+  const expected = createHmac("sha256", "secret").update(`1700000000000GET${path}`).digest("base64");
+  assert.equal(bitgetSignature("secret", "1700000000000", path), expected);
+  const request = bitgetBalanceRequest(credentials({ exchange: "bitget", apiKey: "key", secret: "secret", passphrase: "phrase" }), 1700000000000);
+  assert.equal(request.url, `https://api.bitget.com${path}`);
+  assert.deepEqual(request.init.headers, {
+    "ACCESS-KEY": "key", "ACCESS-SIGN": expected, "ACCESS-TIMESTAMP": "1700000000000",
+    "ACCESS-PASSPHRASE": "phrase", Accept: "application/json",
+  });
+});
+
+test("Bitget imports spot available, frozen and locked balances and rejects malformed or failed responses", async () => {
+  const calls = stubFetch(() => jsonResponse({ code: "00000", data: [
+    { coin: "btc", available: "1", frozen: "0.2", locked: "0.3" },
+    { coin: "USDT", available: "0", frozen: "0", locked: "0" },
+  ] }));
+  const creds = credentials({ exchange: "bitget", passphrase: "phrase" });
+  assert.deepEqual(await fetchExchangeBalances("bitget", creds, 1700000000000), [{ symbol: "BTC", quantity: 1.5 }]);
+  assert.equal(calls.length, 1);
+  stubFetch(() => jsonResponse({ code: "40009", msg: "sign signature error" }));
+  await assert.rejects(() => fetchExchangeBalances("bitget", creds), ExchangeApiError);
+  stubFetch(() => jsonResponse({ code: "00000", data: [{ coin: "BTC", available: "1" }] }));
+  await assert.rejects(() => fetchExchangeBalances("bitget", creds), ExchangeApiError);
+  stubFetch(() => jsonResponse({ code: "00000", data: [] }));
+  assert.deepEqual(await fetchExchangeBalances("bitget", creds), []);
+});

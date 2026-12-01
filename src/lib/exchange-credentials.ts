@@ -29,6 +29,7 @@ export const EXCHANGE_CREDENTIAL_KEYS: Record<ExchangeId, string> = {
   binance: `${CREDENTIAL_PREFIX}binance`,
   okx: `${CREDENTIAL_PREFIX}okx`,
   bybit: `${CREDENTIAL_PREFIX}bybit`,
+  bitget: `${CREDENTIAL_PREFIX}bitget`,
 };
 
 export type ExchangeCredentials = {
@@ -37,7 +38,7 @@ export type ExchangeCredentials = {
   apiKey: string;
   secret: string;
   /**
-   * OKX requires the passphrase created with the key. Empty for Binance/Bybit.
+   * OKX and Bitget require the passphrase created with the key. Empty for Binance/Bybit.
    */
   passphrase: string;
   /**

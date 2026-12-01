@@ -146,8 +146,10 @@ async function findCryptoAsset(symbol: string) {
  */
 async function createCryptoAsset(exchange: ExchangeId, row: ExchangeBalanceRow, warnings: string[]) {
   let price = 0;
+  // Bitget is a balance source, not currently a market-price provider.
+  const priceSource = exchange === "bitget" ? "" : exchange;
   try {
-    price = (await fetchPreferredMarketPrice(exchange, row.symbol)).price;
+    price = (await fetchPreferredMarketPrice(priceSource, row.symbol)).price;
   } catch {
     warnings.push(`Created ${row.symbol} without a price — refresh prices to value it.`);
   }
@@ -158,7 +160,7 @@ async function createCryptoAsset(exchange: ExchangeId, row: ExchangeBalanceRow, 
       name: row.symbol,
       symbol: row.symbol,
       cryptoCategory: STABLECOINS.has(row.symbol) ? "stablecoin" : "volatile",
-      priceSource: exchange,
+      priceSource,
       currentPrice: Number.isFinite(price) && price > 0 ? price : 0,
       notes: `Imported from ${EXCHANGE_LABELS[exchange]}`,
     })

@@ -232,8 +232,8 @@ test("navigation links map to the right sections", async () => {
   assert.equal(isSettingsPath("/"), false);
   assert.equal(isSettingsPath("/assets/12"), false);
   assert.equal(isSettingsPath("/activity"), false);
-  assert.equal(isSettingsPath("/exchanges"), false);
-  assert.equal(isSettingsPath("/imports"), false);
+  assert.equal(isSettingsPath("/exchanges"), true);
+  assert.equal(isSettingsPath("/imports"), true);
   assert.equal(isSettingsPath("/prices"), true);
   assert.equal(isSettingsPath("/alerts"), true);
   assert.equal(isSettingsPath("/database"), true);

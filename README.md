@@ -1831,3 +1831,13 @@ uses the first one that answers:
 - No API keys are used, so all providers are subject to their public rate
   limits. The cache is per server process — a multi-replica deployment makes its
   own requests per instance.
+
+### Bitget exchange connection
+
+Under **Settings → API → Exchanges**, connect Bitget with an API key, secret and
+passphrase. Create a read-only key with spot account access; do not enable trading
+or withdrawals, and restrict its IP when possible. The integration imports Bitget
+spot assets (available, frozen and locked); funding, futures and earn balances
+are not included. Imported assets use the normal automatic market-price providers,
+not Bitget as a dedicated price feed. Credentials are stored using the same
+exchange credential encryption as the other integrations.

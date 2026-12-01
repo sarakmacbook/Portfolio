@@ -13,11 +13,10 @@ import {
 } from "@/lib/nav-links";
 import { PrivacyMenuItems } from "./PrivacyMenu";
 
-type DesktopMenu = "imports" | "settings" | "privacy" | null;
-type MobileSubmenu = "imports" | "settings" | null;
+type DesktopMenu = "settings" | "privacy" | null;
+type MobileSubmenu = "settings" | null;
 
 const MOBILE_MENU_ID = "mobile-menu";
-const IMPORTS_MENU_ID = "imports-submenu";
 const SETTINGS_MENU_ID = "settings-submenu";
 const PRIVACY_MENU_ID = "privacy-submenu";
 
@@ -37,6 +36,8 @@ export default function Nav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileSubmenu, setMobileSubmenu] = useState<MobileSubmenu>(null);
   const [desktopMenu, setDesktopMenu] = useState<DesktopMenu>(null);
+  const [desktopApiOpen, setDesktopApiOpen] = useState(false);
+  const [mobileApiOpen, setMobileApiOpen] = useState(false);
   const desktopNavRef = useRef<HTMLElement>(null);
 
   const closeAll = useCallback(() => {
@@ -107,7 +108,8 @@ export default function Nav() {
     setDesktopMenu(null);
     setMobileOpen(next);
     // Re-open the section the current page lives in when the phone sheet opens.
-    setMobileSubmenu(next ? (inImports ? "imports" : inSettings ? "settings" : null) : null);
+    setMobileSubmenu(next && inSettings ? "settings" : null);
+    setMobileApiOpen(next && inImports);
   }
 
   const desktopLinkClass = (href: string) => {
@@ -144,53 +146,6 @@ export default function Nav() {
             {link.label}
           </Link>
         ))}
-
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setDesktopMenu((value) => (value === "imports" ? null : "imports"))}
-            aria-expanded={desktopMenu === "imports"}
-            aria-controls={IMPORTS_MENU_ID}
-            aria-haspopup="menu"
-            className={desktopTriggerClass(inImports || desktopMenu === "imports")}
-          >
-            <span>Imports</span>
-            <span className="text-[11px] opacity-80" aria-hidden="true">
-              {desktopMenu === "imports" ? "▴" : "▾"}
-            </span>
-          </button>
-
-          {desktopMenu === "imports" && (
-            <div
-              id={IMPORTS_MENU_ID}
-              role="menu"
-              aria-label="Imports"
-              className="menu-surface absolute right-0 top-[calc(100%+.5rem)] z-50 grid w-64 gap-1 rounded-2xl p-2"
-            >
-              {IMPORT_NAV_LINKS.map((link) => {
-                const active = isActivePath(path, link.href);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    role="menuitem"
-                    onClick={closeAll}
-                    className={`rounded-xl px-3.5 py-2.5 text-left transition ${
-                      active ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-50"
-                    }`}
-                  >
-                    <span className="block text-sm font-semibold">{link.label}</span>
-                    {link.hint && (
-                      <span className={`block text-xs ${active ? "text-indigo-700 opacity-80" : "text-slate-500"}`}>
-                        {link.hint}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
 
         <div className="relative">
           <button
@@ -239,6 +194,33 @@ export default function Nav() {
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => setDesktopApiOpen((open) => !open)}
+                aria-expanded={desktopApiOpen}
+                aria-controls="desktop-api-submenu"
+                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                  inImports ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <span>API</span><span aria-hidden="true">{desktopApiOpen ? "▴" : "▾"}</span>
+              </button>
+              {desktopApiOpen && (
+                <div id="desktop-api-submenu" role="group" aria-label="API" className="grid gap-1 pl-3">
+                  {IMPORT_NAV_LINKS.map((link) => {
+                    const active = isActivePath(path, link.href);
+                    return (
+                      <Link key={link.href} href={link.href} role="menuitem" onClick={closeAll}
+                        aria-current={active ? "page" : undefined}
+                        className={`rounded-xl px-3.5 py-2.5 text-left transition ${active ? "bg-indigo-50 text-indigo-700" : "text-slate-700 hover:bg-slate-50"}`}>
+                        <span className="block text-sm font-semibold">{link.label}</span>
+                        {link.hint && <span className="block text-xs opacity-80">{link.hint}</span>}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -317,45 +299,6 @@ export default function Nav() {
 
             <button
               type="button"
-              onClick={() => setMobileSubmenu((value) => (value === "imports" ? null : "imports"))}
-              aria-expanded={mobileSubmenu === "imports"}
-              aria-controls="mobile-imports-submenu"
-              className={mobileRowClass(inImports || mobileSubmenu === "imports")}
-            >
-              <span>Imports</span>
-              <span className="text-xs opacity-75" aria-hidden="true">
-                {mobileSubmenu === "imports" ? "▴" : "▾"}
-              </span>
-            </button>
-
-            {mobileSubmenu === "imports" && (
-              <div id="mobile-imports-submenu" className="grid gap-1 pl-3">
-                {IMPORT_NAV_LINKS.map((link) => {
-                  const active = isActivePath(path, link.href);
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={closeAll}
-                      aria-current={active ? "page" : undefined}
-                      className={`rounded-xl px-4 py-2.5 text-sm ${
-                        active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className="block font-semibold">{link.label}</span>
-                      {link.hint && (
-                        <span className={`block text-xs ${active ? "text-indigo-700 opacity-80" : "text-slate-500"}`}>
-                          {link.hint}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-
-            <button
-              type="button"
               onClick={() => setMobileSubmenu((value) => (value === "settings" ? null : "settings"))}
               aria-expanded={mobileSubmenu === "settings"}
               aria-controls="mobile-settings-submenu"
@@ -390,6 +333,26 @@ export default function Nav() {
                     </Link>
                   );
                 })}
+                <button type="button" onClick={() => setMobileApiOpen((open) => !open)}
+                  aria-expanded={mobileApiOpen} aria-controls="mobile-api-submenu"
+                  className={mobileRowClass(inImports || mobileApiOpen)}>
+                  <span>API</span><span aria-hidden="true">{mobileApiOpen ? "▴" : "▾"}</span>
+                </button>
+                {mobileApiOpen && (
+                  <div id="mobile-api-submenu" className="grid gap-1 pl-3">
+                    {IMPORT_NAV_LINKS.map((link) => {
+                      const active = isActivePath(path, link.href);
+                      return (
+                        <Link key={link.href} href={link.href} onClick={closeAll}
+                          aria-current={active ? "page" : undefined}
+                          className={`rounded-xl px-4 py-2.5 text-sm ${active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-50"}`}>
+                          <span className="block font-semibold">{link.label}</span>
+                          {link.hint && <span className="block text-xs opacity-80">{link.hint}</span>}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 

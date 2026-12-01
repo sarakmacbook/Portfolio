@@ -11,7 +11,7 @@ export const PRIMARY_NAV_LINKS: NavLink[] = [
   { href: "/activity", label: "Activity" },
 ];
 
-/** Balance and third-party data sources grouped under the Imports menu. */
+/** Balance and third-party data sources grouped under the API section of Settings. */
 export const IMPORT_NAV_LINKS: NavLink[] = [
   { href: "/exchanges", label: "Exchanges", hint: "Read-only exchange balances" },
   { href: "/imports", label: "Custom API", hint: "Nansen and other JSON APIs" },
@@ -34,12 +34,12 @@ export function isActivePath(path: string, href: string): boolean {
   return path === href || path.startsWith(`${href}/`);
 }
 
-/** True when `path` belongs to an entry inside the Imports menu. */
+/** True when `path` belongs to an entry inside the API section. */
 export function isImportPath(path: string): boolean {
   return IMPORT_NAV_LINKS.some((link) => isActivePath(path, link.href));
 }
 
 /** True when `path` belongs to any page inside the Settings submenu. */
 export function isSettingsPath(path: string): boolean {
-  return SETTINGS_NAV_LINKS.some((link) => isActivePath(path, link.href));
+  return isImportPath(path) || SETTINGS_NAV_LINKS.some((link) => isActivePath(path, link.href));
 }

@@ -39,3 +39,14 @@ test("install manifest includes Android-sized icons and usable shortcuts", () =>
   }
   assert.ok((value.shortcuts?.length ?? 0) > 0);
 });
+
+test("API sources are nested under Settings on desktop and mobile", () => {
+  const nav = read("src/components/Nav.tsx");
+  const tabs = read("src/components/MobileTabBar.tsx");
+  assert.ok(nav.indexOf('id={SETTINGS_MENU_ID}') < nav.indexOf('id="desktop-api-submenu"'));
+  assert.ok(nav.indexOf('id="mobile-settings-submenu"') < nav.indexOf('id="mobile-api-submenu"'));
+  assert.equal((nav.match(/<span>API<\/span>/g) ?? []).length, 2);
+  assert.ok(!tabs.includes('label: "Imports"'));
+  assert.ok(isSettingsPath("/imports"));
+  assert.ok(isSettingsPath("/exchanges/binance"));
+});
