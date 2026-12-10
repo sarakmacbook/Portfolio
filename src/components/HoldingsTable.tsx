@@ -1166,7 +1166,7 @@ export default function HoldingsTable({
                       {arranging && (
                         <BalanceAdjustButton
                           asset={{ id: r.id, name: r.name, symbol: r.symbol, type: r.type, quantity: r.quantity, avgCost: r.avgCost }}
-                          compact
+                          className="min-h-11 shrink-0 whitespace-nowrap px-3 text-xs"
                         />
                       )}
                     </div>
@@ -1316,17 +1316,17 @@ export default function HoldingsTable({
                   <span className="w-10 text-right tabular-nums text-slate-600">{(r.weight * 100).toFixed(1)}%</span>
                 </span>
               </div>
-              {!arranging && (
-                <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
-                  <BalanceAdjustButton
-                    asset={{ id: r.id, name: r.name, symbol: r.symbol, type: r.type, quantity: r.quantity, avgCost: r.avgCost }}
-                    className="flex-1"
-                  />
+              <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
+                <BalanceAdjustButton
+                  asset={{ id: r.id, name: r.name, symbol: r.symbol, type: r.type, quantity: r.quantity, avgCost: r.avgCost }}
+                  className="flex-1"
+                />
+                {!arranging && (
                   <Link href={`/assets/${r.id}`} className="btn-ghost min-h-11 flex-1">
                     Details
                   </Link>
-                </div>
-              )}
+                )}
+              </div>
             </li>
           );
   }

@@ -71,6 +71,8 @@ test("every holding surface offers the balance control, backed by a real ledger 
 
   const table = read("src/components/HoldingsTable.tsx");
   assert.equal(table.match(/<BalanceAdjustButton/g)?.length, 2, "desktop rows and phone cards both offer it");
+  assert.ok(table.includes('className="min-h-11 shrink-0 whitespace-nowrap px-3 text-xs"'), "Arrange mode uses a clearly labeled desktop balance button");
+  assert.ok(table.includes("{!arranging && (\n                  <Link href={`/assets/${r.id}`}"), "the phone balance button remains available during Arrange mode");
 
   const assetPage = read("src/app/assets/[id]/page.tsx");
   assert.ok(assetPage.includes("<BalanceAdjustButton"), "the holding page offers it too");
