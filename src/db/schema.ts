@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   doublePrecision,
   integer,
@@ -51,6 +52,18 @@ export const transactions = pgTable("transactions", {
   date: date("date").notNull(),
   note: text("note").notNull().default(""),
   receipt: text("receipt").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Expense history includes out-of-portfolio payments as well as cash withdrawals. */
+export const expenseRecords = pgTable("expense_records", {
+  id: serial("id").primaryKey(),
+  transactionId: integer("transaction_id").unique().references(() => transactions.id, { onDelete: "cascade" }),
+  amount: doublePrecision("amount").notNull(),
+  description: text("description").notNull(),
+  date: date("date").notNull(),
+  paidFrom: text("paid_from").notNull(),
+  affectsPortfolio: boolean("affects_portfolio").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -141,6 +154,7 @@ export const appSettings = pgTable("app_settings", {
 export type Asset = typeof assets.$inferSelect;
 export type ExchangeBalance = typeof exchangeBalances.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
+export type ExpenseRecord = typeof expenseRecords.$inferSelect;
 export type Snapshot = typeof snapshots.$inferSelect;
 export type PriceSnapshot = typeof priceSnapshots.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;

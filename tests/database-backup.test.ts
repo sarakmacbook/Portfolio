@@ -7,7 +7,7 @@ import {
   createBackup,
   parseBackup,
 } from "../src/lib/database-backup";
-import type { Asset, ExchangeBalance, PriceSnapshot, Snapshot, Transaction } from "../src/db/schema";
+import type { Asset, ExchangeBalance, ExpenseRecord, PriceSnapshot, Snapshot, Transaction } from "../src/db/schema";
 
 const now = new Date("2026-01-02T03:04:05.000Z");
 
@@ -41,6 +41,7 @@ test("createBackup emits a versioned document with daily price snapshots that pa
     snapshots: 1,
     priceSnapshots: 2,
     exchangeBalances: 0,
+    expenseRecords: 0,
   });
   assert.equal(backup.tables.exchangeBalances, undefined, "no exchange rows means no extra table");
   assert.match(backupFileName(now), /^portfolio-backup-2026-01-02\.json$/);
@@ -87,6 +88,33 @@ test("exchange sync baselines travel with the backup and survive a re-parse", ()
   const duplicate = JSON.parse(JSON.stringify(backup));
   duplicate.tables.exchangeBalances.push({ ...duplicate.tables.exchangeBalances[0], id: undefined, syncedAt: now.toISOString() });
   assert.throws(() => parseBackup(duplicate), /more than once/);
+});
+
+test("standalone expenses survive backup round-trips and remain optional for legacy backups", () => {
+  const expenses: ExpenseRecord[] = [
+    {
+      id: 21,
+      transactionId: null,
+      amount: 42.5,
+      description: "Dinner",
+      date: "2026-01-02",
+      paidFrom: "Other",
+      affectsPortfolio: false,
+      createdAt: now,
+    },
+  ];
+  const backup = createBackup(assets, transactions, snapshots, now, priceSnapshots, [], expenses);
+  assert.equal(backupCounts(backup).expenseRecords, 1);
+  assert.deepEqual(backup.tables.expenseRecords, [
+    { amount: 42.5, description: "Dinner", date: "2026-01-02", paidFrom: "Other" },
+  ]);
+  assert.deepEqual(parseBackup(JSON.parse(JSON.stringify(backup))).tables.expenseRecords, backup.tables.expenseRecords);
+
+  const legacy = JSON.parse(JSON.stringify(validBackup()));
+  assert.equal(parseBackup(legacy).tables.expenseRecords, undefined);
+  const invalid = JSON.parse(JSON.stringify(backup));
+  invalid.tables.expenseRecords[0].amount = -1;
+  assert.throws(() => parseBackup(invalid), /"amount" must be greater than 0/);
 });
 
 test("parseBackup accepts legacy v1 backups without a priceSnapshots table", () => {
