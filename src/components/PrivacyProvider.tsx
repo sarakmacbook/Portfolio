@@ -977,6 +977,9 @@ function PrivacyLockScreen() {
     rememberThisDevice,
   } = usePrivacy();
   const [pin, setPin] = useState("");
+  const [resetPinMode, setResetPinMode] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [confirmNewPin, setConfirmNewPin] = useState("");
   const [keepHidden, setKeepHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1084,6 +1087,81 @@ function PrivacyLockScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasPasskey, rememberedDevice]);
 
+  async function handleResetPinWithPasskey(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    const trimmed = newPin.trim();
+    if (trimmed.length < MIN_PIN_LENGTH || trimmed.length > MAX_PIN_LENGTH) {
+      setError(`PIN or passcode must be between ${MIN_PIN_LENGTH} and ${MAX_PIN_LENGTH} characters.`);
+      return;
+    }
+    if (trimmed !== confirmNewPin.trim()) {
+      setError("PIN confirmation does not match.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const optRes = await fetch("/api/privacy", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        body: JSON.stringify({ action: "passkeyAuthOptions" }),
+      });
+      const optData = (await optRes.json().catch(() => ({}))) as {
+        error?: string;
+        challenge?: string;
+        challengeToken?: string;
+        credentialIds?: string[];
+      };
+      if (!optRes.ok || !optData.challenge || !optData.challengeToken) {
+        throw new Error(optData.error || "Could not start Face ID / Passkey check.");
+      }
+
+      const assertion = await runBrowserPasskeyAssertion({
+        challenge: optData.challenge,
+        credentialIds: optData.credentialIds ?? [],
+      });
+      const response = await fetch("/api/privacy", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        body: JSON.stringify({
+          action: "resetPinPasskey",
+          ...assertion,
+          challengeToken: optData.challengeToken,
+          pin: trimmed,
+          keepHidden,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        throw new Error(data.error || "Could not reset PIN.");
+      }
+
+      syncHtmlPrivacyClass(keepHidden);
+      rememberThisDevice({
+        credentialId: assertion.credentialId,
+        label: detectPasskeyDeviceLabel(),
+      });
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error && err.name === "NotAllowedError"
+          ? "Face ID / Passkey was cancelled. Try again to reset your PIN."
+          : err instanceof Error
+            ? err.message
+            : "Could not reset PIN with Face ID / Passkey.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submitUnlock(event: React.FormEvent, unlockHidden: boolean) {
     event.preventDefault();
     setError("");
@@ -1148,47 +1226,113 @@ function PrivacyLockScreen() {
           </button>
         )}
 
-        {hasPasskey && hasPin && !usePinInstead && (
-          <button
-            type="button"
-            onClick={() => setUsePinInstead(true)}
-            className="w-full text-center text-xs font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-slate-700"
-          >
-            Use PIN instead
-          </button>
+        {hasPasskey && hasPin && (
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
+            {!usePinInstead && (
+              <button
+                type="button"
+                onClick={() => setUsePinInstead(true)}
+                className="font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-slate-700"
+              >
+                Use PIN instead
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setResetPinMode(true);
+                setError("");
+              }}
+              className="font-medium text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-600"
+            >
+              Forgot PIN? Reset with Passkey
+            </button>
+          </div>
         )}
 
-        {(usePinInstead || hasPin || !hasPasskey) && (
-          <form
-            onSubmit={(e) => void submitUnlock(e, keepHidden)}
-            className="space-y-4"
-          >
+        {resetPinMode ? (
+          <form onSubmit={(event) => void handleResetPinWithPasskey(event)} className="space-y-4 text-left">
+            <p className="text-sm text-slate-600">
+              Verify your registered passkey, then choose a new PIN or passcode.
+            </p>
             <div>
-              <label className="label" htmlFor="unlock-portfolio-pin">
-                {hasPasskey ? "PIN / passcode fallback" : "PIN / passcode"}
-              </label>
+              <label className="label" htmlFor="reset-portfolio-pin">New PIN / passcode</label>
               <input
-                id="unlock-portfolio-pin"
+                id="reset-portfolio-pin"
                 type="password"
-                inputMode="numeric"
-                autoComplete="current-password"
-                className="input text-center text-base tracking-widest"
-                placeholder="••••••"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                autoFocus={!hasPasskey}
+                autoComplete="new-password"
+                className="input"
+                placeholder="4–32 characters"
+                value={newPin}
+                onChange={(event) => setNewPin(event.target.value)}
                 required
               />
             </div>
-
-            <button
-              type="submit"
-              className={hasPasskey ? "btn-ghost w-full" : "btn-primary w-full"}
-              disabled={busy}
-            >
-              {busy ? "Unlocking…" : "Unlock with PIN"}
-            </button>
+            <div>
+              <label className="label" htmlFor="confirm-reset-portfolio-pin">Confirm new PIN</label>
+              <input
+                id="confirm-reset-portfolio-pin"
+                type="password"
+                autoComplete="new-password"
+                className="input"
+                placeholder="Repeat new PIN"
+                value={confirmNewPin}
+                onChange={(event) => setConfirmNewPin(event.target.value)}
+                required
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn-ghost flex-1"
+                onClick={() => {
+                  setResetPinMode(false);
+                  setNewPin("");
+                  setConfirmNewPin("");
+                  setError("");
+                }}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary flex-1" disabled={busy}>
+                {busy ? "Verifying…" : "Verify Passkey & Reset PIN"}
+              </button>
+            </div>
           </form>
+        ) : (
+          (usePinInstead || !hasPasskey) && (
+            <form
+              onSubmit={(e) => void submitUnlock(e, keepHidden)}
+              className="space-y-4"
+            >
+              <div>
+                <label className="label" htmlFor="unlock-portfolio-pin">
+                  {hasPasskey ? "PIN / passcode fallback" : "PIN / passcode"}
+                </label>
+                <input
+                  id="unlock-portfolio-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  className="input text-center text-base tracking-widest"
+                  placeholder="••••••"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  autoFocus={!hasPasskey}
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                className={hasPasskey ? "btn-ghost w-full" : "btn-primary w-full"}
+                disabled={busy}
+              >
+                {busy ? "Unlocking…" : "Unlock with PIN"}
+              </button>
+            </form>
+          )
         )}
 
         <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">

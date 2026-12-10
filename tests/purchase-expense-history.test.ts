@@ -9,8 +9,8 @@ test("purchase expense history uses clear expense wording and exposes saved rece
   const action = read("src/app/actions.ts");
   const history = read("src/app/activity/page.tsx");
 
-  assert.ok(button.includes("Record expense"));
-  assert.ok(button.includes("Record an expense"));
+  assert.ok(button.includes("Record history of huge amount of spending"));
+  assert.ok(button.includes("Record an expense"), "the modal title remains clear about the action");
   assert.ok(action.includes("note: `Expense: ${note}`"));
   assert.ok(history.includes("Every transaction across all your accounts and assets."));
   assert.equal((history.match(/View receipt/g) ?? []).length, 2, "receipts are reachable on desktop and mobile history");

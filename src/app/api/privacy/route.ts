@@ -375,6 +375,72 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  if (action === "resetPinPasskey") {
+    if (!existingConfig || !hasPasskeyConfigured(existingConfig)) {
+      return buildPrivacyResponse(
+        { error: "No Face ID or Passkey is registered to reset the PIN." },
+        [],
+        400,
+      );
+    }
+    let validPin: string;
+    try {
+      validPin = validatePin(body.pin);
+    } catch (error) {
+      return buildPrivacyResponse(
+        { error: error instanceof Error ? error.message : "Invalid PIN." },
+        [],
+        400,
+      );
+    }
+    if (isRateLimited()) {
+      return buildPrivacyResponse(
+        { error: "Too many failed attempts. Please wait a minute and try again." },
+        [],
+        429,
+      );
+    }
+    const valid = verifyPasskeyAssertion({
+      credentialId: body.credentialId,
+      clientDataJSON: body.clientDataJSON,
+      authenticatorData: body.authenticatorData,
+      signature: body.signature,
+      challengeToken: body.challengeToken,
+      config: existingConfig,
+    });
+    if (!valid) {
+      recordFailedAttempt();
+      return buildPrivacyResponse(
+        { error: "Face ID / Passkey verification failed. Please try again." },
+        [],
+        401,
+      );
+    }
+    clearFailedAttempts();
+
+    const updatedConfig = createPrivacyConfig(validPin, new Date(), existingConfig);
+    await savePrivacyConfig(updatedConfig);
+    const token = createSessionToken(updatedConfig);
+    const keepHidden = body.keepHidden === true;
+    const nextStatus = evaluateRequestPrivacyStatus(
+      updatedConfig,
+      token,
+      keepHidden ? "1" : "",
+    );
+    return buildPrivacyResponse(
+      { ok: true, ...nextStatus, message: "PIN reset successfully." },
+      [
+        formatCookie(PRIVACY_COOKIE_NAME, token, {
+          maxAge: PRIVACY_DEVICE_MAX_AGE,
+          httpOnly: true,
+        }),
+        formatCookie(PRIVACY_HIDDEN_COOKIE_NAME, keepHidden ? "1" : "", {
+          maxAge: keepHidden ? 60 * 60 * 24 * 365 : 0,
+        }),
+      ],
+    );
+  }
+
   if (action === "removePasskey") {
     if (!existingConfig) {
       return buildPrivacyResponse(

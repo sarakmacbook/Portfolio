@@ -320,7 +320,57 @@ test("privacy API enforces PIN lock, Face ID / Passkey lock, reveal protection, 
     const pkCookieHeader = passkeyUnlockRes.headers.get("set-cookie") ?? "";
     const pkMatch = new RegExp(`${PRIVACY_COOKIE_NAME}=([^;]+)`).exec(pkCookieHeader);
     assert.ok(pkMatch, "Expected session cookie after Face ID / Passkey unlock");
-    const pkSessionCookie = `${PRIVACY_COOKIE_NAME}=${pkMatch[1]}`;
+    let pkSessionCookie = `${PRIVACY_COOKIE_NAME}=${pkMatch[1]}`;
+
+    // Create a PIN, then verify the passkey can securely reset it without the old PIN.
+    const initialPinRes = await privacyPOST(
+      req({ action: "setPin", pin: "1357", lockNow: false }, pkSessionCookie),
+    );
+    assert.equal(initialPinRes.status, 200);
+    const resetOptionsRes = await privacyPOST(req({ action: "passkeyAuthOptions" }));
+    const resetOptions = await resetOptionsRes.json();
+    const resetClientData = Buffer.from(
+      JSON.stringify({
+        type: "webauthn.get",
+        challenge: resetOptions.challenge,
+        origin: "http://app.test",
+      }),
+    );
+    const resetAuthData = Buffer.concat([
+      crypto.createHash("sha256").update("app.test").digest(),
+      Buffer.from([0x05]),
+      Buffer.alloc(4),
+    ]);
+    const resetSignature = crypto.sign(
+      "sha256",
+      Buffer.concat([
+        resetAuthData,
+        crypto.createHash("sha256").update(resetClientData).digest(),
+      ]),
+      privateKey,
+    );
+    const resetPinRes = await privacyPOST(
+      req({
+        action: "resetPinPasskey",
+        credentialId,
+        clientDataJSON: resetClientData.toString("base64url"),
+        authenticatorData: resetAuthData.toString("base64url"),
+        signature: resetSignature.toString("base64url"),
+        challengeToken: resetOptions.challengeToken,
+        pin: "2468",
+      }),
+    );
+    assert.equal(resetPinRes.status, 200);
+    assert.equal((await resetPinRes.json()).message, "PIN reset successfully.");
+    const resetCookieMatch = new RegExp(`${PRIVACY_COOKIE_NAME}=([^;]+)`).exec(
+      resetPinRes.headers.get("set-cookie") ?? "",
+    );
+    assert.ok(resetCookieMatch, "PIN reset should leave the authenticated user unlocked");
+    pkSessionCookie = `${PRIVACY_COOKIE_NAME}=${resetCookieMatch[1]}`;
+    const oldPinRejected = await privacyPOST(req({ action: "unlock", pin: "1357" }));
+    assert.equal(oldPinRejected.status, 401);
+    resetPrivacyRateLimitForTests();
+    assert.equal((await privacyPOST(req({ action: "unlock", pin: "2468" }))).status, 200);
 
     // Remove the passkey while unlocked.
     const removePkRes = await privacyPOST(
@@ -333,7 +383,7 @@ test("privacy API enforces PIN lock, Face ID / Passkey lock, reveal protection, 
 
     // Set a PIN and lock immediately.
     const setRes = await privacyPOST(
-      req({ action: "setPin", pin: "9876", lockNow: true }),
+      req({ action: "setPin", pin: "9876", currentPin: "2468", lockNow: true }),
     );
     assert.equal(setRes.status, 200);
     const setJson = await setRes.json();

@@ -24,7 +24,7 @@ export default function PurchaseExpenseButton({ cashAccounts }: { cashAccounts: 
   return (
     <>
       <button type="button" className="btn-ghost" onClick={() => setOpen(true)}>
-        − Record expense
+        − Record history of huge amount of spending
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Record an expense">
         {cashAccounts.length === 0 ? (
