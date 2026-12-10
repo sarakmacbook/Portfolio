@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { getPool } from "@/db";
-import { assets, exchangeBalances, priceSnapshots, snapshots, transactions } from "@/db/schema";
+import { assets, exchangeBalances, expenseRecords, priceSnapshots, snapshots, transactions } from "@/db/schema";
 import { asc } from "drizzle-orm";
 import { db } from "@/db";
 import { createBackup, type PortfolioBackup } from "@/lib/database-backup";
@@ -15,17 +15,19 @@ export type ImportSummary = {
   snapshots: number;
   priceSnapshots: number;
   exchangeBalances: number;
+  expenseRecords: number;
 };
 
 /** Read every portfolio table and build a portable backup document. */
 export async function exportBackup(): Promise<PortfolioBackup> {
   await ensureSchema();
-  const [assetRows, transactionRows, snapshotRows, priceSnapshotRows, exchangeBalanceRows] = await Promise.all([
+  const [assetRows, transactionRows, snapshotRows, priceSnapshotRows, exchangeBalanceRows, expenseRows] = await Promise.all([
     db.select().from(assets).orderBy(asc(assets.id)),
     db.select().from(transactions).orderBy(asc(transactions.id)),
     db.select().from(snapshots).orderBy(asc(snapshots.date)),
     db.select().from(priceSnapshots).orderBy(asc(priceSnapshots.assetId), asc(priceSnapshots.date)),
     db.select().from(exchangeBalances).orderBy(asc(exchangeBalances.assetId), asc(exchangeBalances.exchange)),
+    db.select().from(expenseRecords).orderBy(asc(expenseRecords.id)),
   ]);
   return createBackup(
     assetRows,
@@ -34,6 +36,7 @@ export async function exportBackup(): Promise<PortfolioBackup> {
     new Date(),
     priceSnapshotRows,
     exchangeBalanceRows,
+    expenseRows,
   );
 }
 
@@ -123,6 +126,29 @@ async function insertExchangeBalance(
   );
 }
 
+async function insertExternalExpense(
+  client: PoolClient,
+  expense: NonNullable<PortfolioBackup["tables"]["expenseRecords"]>[number],
+) {
+  await client.query(
+    `INSERT INTO expense_records (amount, description, date, paid_from, affects_portfolio)
+     VALUES ($1,$2,$3,$4,false)`,
+    [expense.amount, expense.description, expense.date, expense.paidFrom],
+  );
+}
+
+/** Recreate portfolio-linked expense history from the restored cash transactions. */
+async function backfillCashExpenses(client: PoolClient) {
+  await client.query(
+    `INSERT INTO expense_records (transaction_id, amount, description, date, paid_from, affects_portfolio)
+     SELECT t.id, t.quantity * t.price, substring(t.note from 10), t.date, a.name, true
+     FROM transactions t
+     INNER JOIN assets a ON a.id = t.asset_id
+     WHERE t.kind = 'withdraw' AND t.note LIKE 'Expense: %'
+     ON CONFLICT (transaction_id) DO NOTHING`,
+  );
+}
+
 /** Keep serial sequences ahead of any explicitly restored ids. */
 async function resetSequences(client: PoolClient) {
   await client.query(
@@ -153,7 +179,9 @@ export async function importBackup(backup: PortfolioBackup, mode: ImportMode): P
   try {
     await client.query("BEGIN");
     const exchangeBalanceRows = backup.tables.exchangeBalances ?? [];
+    const standaloneExpenseRows = backup.tables.expenseRecords ?? [];
     if (mode === "replace") {
+      await client.query("DELETE FROM expense_records");
       await client.query("DELETE FROM exchange_balances");
       await client.query("DELETE FROM price_snapshots");
       await client.query("DELETE FROM snapshots");
@@ -178,6 +206,8 @@ export async function importBackup(backup: PortfolioBackup, mode: ImportMode): P
         await insertExchangeBalance(client, balance, idMap.get(balance.assetId)!, true);
       }
     }
+    await backfillCashExpenses(client);
+    for (const expense of standaloneExpenseRows) await insertExternalExpense(client, expense);
     await resetSequences(client);
     await client.query("COMMIT");
   } catch (error) {
@@ -193,5 +223,6 @@ export async function importBackup(backup: PortfolioBackup, mode: ImportMode): P
     snapshots: backup.tables.snapshots.length,
     priceSnapshots: backup.tables.priceSnapshots.length,
     exchangeBalances: backup.tables.exchangeBalances?.length ?? 0,
+    expenseRecords: backup.tables.expenseRecords?.length ?? 0,
   };
 }

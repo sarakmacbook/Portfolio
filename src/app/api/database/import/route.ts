@@ -63,14 +63,16 @@ export async function POST(request: Request) {
     // Only mention exchange rows when the backup actually had any.
     const exchangeNote =
       summary.exchangeBalances > 0 ? `, ${summary.exchangeBalances} exchange balances` : "";
+    const expenseNote =
+      summary.expenseRecords > 0 ? `, ${summary.expenseRecords} outside-portfolio expenses` : "";
     revalidatePath("/", "layout");
     return Response.json({
       ok: true,
       ...summary,
       message:
         mode === "replace"
-          ? `Database restored: ${summary.assets} assets, ${summary.transactions} transactions, ${summary.snapshots} portfolio snapshots, ${summary.priceSnapshots} daily price snapshots${exchangeNote}. Previous data was replaced.`
-          : `Import merged: ${summary.assets} assets, ${summary.transactions} transactions, ${summary.snapshots} portfolio snapshots, ${summary.priceSnapshots} daily price snapshots${exchangeNote} added.`,
+          ? `Database restored: ${summary.assets} assets, ${summary.transactions} transactions, ${summary.snapshots} portfolio snapshots, ${summary.priceSnapshots} daily price snapshots${exchangeNote}${expenseNote}. Previous data was replaced.`
+          : `Import merged: ${summary.assets} assets, ${summary.transactions} transactions, ${summary.snapshots} portfolio snapshots, ${summary.priceSnapshots} daily price snapshots${exchangeNote}${expenseNote} added.`,
     });
   } catch {
     // The import runs in one transaction, so the database is unchanged.

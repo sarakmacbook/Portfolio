@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import {
   assets,
+  expenseRecords,
   priceSnapshots,
   snapshots,
   transactions,
@@ -72,6 +73,26 @@ export function ensureSchema() {
           created_at timestamptz NOT NULL DEFAULT now()
         )`);
       await db.execute(sql`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS receipt text NOT NULL DEFAULT ''`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS expense_records (
+          id serial PRIMARY KEY,
+          transaction_id integer UNIQUE REFERENCES transactions(id) ON DELETE CASCADE,
+          amount double precision NOT NULL,
+          description text NOT NULL,
+          date date NOT NULL,
+          paid_from text NOT NULL,
+          affects_portfolio boolean NOT NULL DEFAULT false,
+          created_at timestamptz NOT NULL DEFAULT now()
+        )`);
+      // Keep older cash-backed expenses visible in the new dedicated expense history.
+      await db.execute(sql`
+        INSERT INTO expense_records (transaction_id, amount, description, date, paid_from, affects_portfolio)
+        SELECT t.id, t.quantity * t.price, substring(t.note from 10), t.date, a.name, true
+        FROM transactions t
+        INNER JOIN assets a ON a.id = t.asset_id
+        WHERE t.kind = 'withdraw' AND t.note LIKE 'Expense: %'
+        ON CONFLICT (transaction_id) DO NOTHING
+      `);
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS snapshots (
           date date PRIMARY KEY,
@@ -587,5 +608,21 @@ export async function getRecentActivity(limit = 100) {
     .from(transactions)
     .innerJoin(assets, eq(assets.id, transactions.assetId))
     .orderBy(desc(transactions.date), desc(transactions.id))
+    .limit(limit);
+}
+
+export async function getRecentExpenses(limit = 8) {
+  await ensureSchema();
+  return db
+    .select({
+      id: expenseRecords.id,
+      amount: expenseRecords.amount,
+      description: expenseRecords.description,
+      date: expenseRecords.date,
+      paidFrom: expenseRecords.paidFrom,
+      affectsPortfolio: expenseRecords.affectsPortfolio,
+    })
+    .from(expenseRecords)
+    .orderBy(desc(expenseRecords.date), desc(expenseRecords.id))
     .limit(limit);
 }

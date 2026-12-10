@@ -36,6 +36,7 @@ import {
   getCryptoTransactions,
   getDailyCryptoFallbackPrices,
   getRecentActivity,
+  getRecentExpenses,
   getRealizedOnDay,
   getSnapshots,
   localDateString,
@@ -63,6 +64,7 @@ export default async function Dashboard() {
     walletLogos,
     alertSettings,
     cryptoTransactions,
+    recentExpenses,
   ] = await Promise.all([
     getSnapshots(),
     getAllPriceSnapshots(),
@@ -77,6 +79,7 @@ export default async function Dashboard() {
     loadAssetWalletLogos(),
     getAlertSettings(),
     getCryptoTransactions(),
+    getRecentExpenses(8),
   ]);
   const holdingAssignments = await loadHoldingFolderAssignments(holdingsFolders);
   /**
@@ -231,7 +234,7 @@ export default async function Dashboard() {
           />
           <div className="flex flex-wrap justify-end gap-2">
             <RefreshPricesButton />
-            <PurchaseExpenseButton cashAccounts={cashAccounts} />
+            <PurchaseExpenseButton cashAccounts={cashAccounts} recentExpenses={recentExpenses} />
             {/* Only there while the dashboard is in "Arrange layout" mode. */}
             <AddAssetButton cashAccounts={cashAccounts} folders={foldersForDialog} />
           </div>

@@ -6,6 +6,7 @@ import {
   type AssetType,
   type CryptoCategory,
   type ExchangeBalance,
+  type ExpenseRecord,
   type PriceSnapshot,
   type Snapshot,
   type Transaction,
@@ -45,6 +46,7 @@ export const MAX_BACKUP_ROWS = {
   snapshots: 20_000,
   priceSnapshots: 500_000,
   exchangeBalances: 100_000,
+  expenseRecords: 100_000,
 } as const;
 
 export type BackupAsset = Omit<Asset, "priceUpdatedAt" | "createdAt" | "priceSource"> & {
@@ -58,6 +60,8 @@ export type BackupSnapshot = Snapshot;
 export type BackupPriceSnapshot = PriceSnapshot;
 /** Last figure each exchange reported for an asset — the sync baseline. */
 export type BackupExchangeBalance = Omit<ExchangeBalance, "id" | "syncedAt"> & { syncedAt: string };
+/** Standalone expenses paid outside tracked portfolio cash. */
+export type BackupExpenseRecord = Pick<ExpenseRecord, "amount" | "description" | "paidFrom"> & { date: string };
 
 export type PortfolioBackup = {
   app: typeof BACKUP_APP;
@@ -70,6 +74,7 @@ export type PortfolioBackup = {
     snapshots: BackupSnapshot[];
     priceSnapshots: BackupPriceSnapshot[];
     exchangeBalances?: BackupExchangeBalance[];
+    expenseRecords?: BackupExpenseRecord[];
   };
 };
 
@@ -101,6 +106,7 @@ export function createBackup(
   exportedAt = new Date(),
   priceSnapshots: PriceSnapshot[] = [],
   exchangeBalances: ExchangeBalance[] = [],
+  expenseRecords: ExpenseRecord[] = [],
 ): PortfolioBackup {
   const tables: PortfolioBackup["tables"] = {
     assets: assets.map((a) => ({
@@ -129,6 +135,15 @@ export function createBackup(
       quantity: row.quantity,
       symbol: row.symbol,
       syncedAt: toIsoTimestamp(row.syncedAt),
+    }));
+  }
+  const standaloneExpenses = expenseRecords.filter((row) => !row.affectsPortfolio);
+  if (standaloneExpenses.length > 0) {
+    tables.expenseRecords = standaloneExpenses.map((row) => ({
+      amount: row.amount,
+      description: row.description,
+      date: toIsoDate(row.date),
+      paidFrom: row.paidFrom,
     }));
   }
   return {
@@ -331,6 +346,15 @@ export function parseBackup(input: unknown): PortfolioBackup {
     exchangeBalanceKeys.add(key);
   }
 
+  const rawExpenseRecords =
+    input.tables.expenseRecords === undefined ? [] : rows(input.tables.expenseRecords, "expenseRecords");
+  const expenseRecords: BackupExpenseRecord[] = rawExpenseRecords.map((row) => ({
+    amount: numberField(row, "amount", { min: 0, exclusiveMin: true }),
+    description: stringField(row, "description", 200, { allowEmpty: false }),
+    date: dateField(row, "date"),
+    paidFrom: stringField(row, "paidFrom", 100, { allowEmpty: false }),
+  }));
+
   // Recompute derived balances per asset and reject impossible histories.
   for (const asset of assets) {
     const own = transactions
@@ -361,6 +385,7 @@ export function parseBackup(input: unknown): PortfolioBackup {
       snapshots,
       priceSnapshots,
       ...(exchangeBalances.length > 0 ? { exchangeBalances } : {}),
+      ...(expenseRecords.length > 0 ? { expenseRecords } : {}),
     },
   };
 }
@@ -376,5 +401,6 @@ export function backupCounts(backup: PortfolioBackup) {
     snapshots: backup.tables.snapshots.length,
     priceSnapshots: backup.tables.priceSnapshots.length,
     exchangeBalances: backup.tables.exchangeBalances?.length ?? 0,
+    expenseRecords: backup.tables.expenseRecords?.length ?? 0,
   };
 }
