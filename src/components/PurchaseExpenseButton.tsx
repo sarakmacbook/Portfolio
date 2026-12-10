@@ -23,8 +23,19 @@ export default function PurchaseExpenseButton({ cashAccounts }: { cashAccounts: 
 
   return (
     <>
-      <button type="button" className="btn-ghost" onClick={() => setOpen(true)}>
-        − Record history of huge amount of spending
+      <button
+        type="button"
+        className="btn-ghost min-h-11 whitespace-nowrap px-3"
+        onClick={() => setOpen(true)}
+        aria-label="Add expense"
+      >
+        <span
+          aria-hidden="true"
+          className="grid h-6 w-6 place-items-center rounded-lg bg-rose-50 text-base font-bold leading-none text-rose-600"
+        >
+          −
+        </span>
+        <span>Add expense</span>
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Record an expense">
         {cashAccounts.length === 0 ? (
