@@ -42,8 +42,10 @@ test("existing price-page requests do not silently change the selected provider"
     }));
     const data = await response.json();
     assert.equal(data.found, 0);
-    assert.equal(calls.length, 1);
-    assert.ok(calls[0].includes("bybit"));
+    // One initial attempt plus the single transient (503) retry — and no
+    // other provider is tried when fallback is off.
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every((url) => url.includes("bybit")));
   } finally {
     globalThis.fetch = originalFetch;
   }

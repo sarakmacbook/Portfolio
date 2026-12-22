@@ -306,6 +306,7 @@ export async function refreshPricesWithAlerts(options: RefreshOptions = {}): Pro
         attemptedStocks: 0,
         refreshedStocks: 0,
         snapshottedAssets: 0,
+        failed: [],
         priceMoves: 0,
         alertsSent: 0,
         alertsSkipped: 0,
@@ -327,6 +328,7 @@ export async function refreshPricesWithAlerts(options: RefreshOptions = {}): Pro
       attemptedStocks: 0,
       refreshedStocks: 0,
       snapshottedAssets: 0,
+      failed: [],
       priceMoves: 0,
       alertsSent: 0,
       alertsSkipped: 0,
@@ -386,7 +388,11 @@ export async function refreshPricesWithAlerts(options: RefreshOptions = {}): Pro
     const attemptedPrices = run.attemptedCrypto + run.attemptedStocks;
     const refreshedPrices = run.refreshedCrypto + run.refreshedStocks;
     if (attemptedPrices > 0 && refreshedPrices === 0) {
-      const failure = formatRefreshFailure(summary.date, attemptedPrices);
+      const failure = formatRefreshFailure(
+        summary.date,
+        attemptedPrices,
+        run.failed.map((entry) => entry.symbol),
+      );
       const result = await dispatchAlert({
         dedupeKey: refreshFailureKey(summary.date),
         kind: "refresh_failure",

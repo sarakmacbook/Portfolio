@@ -7,6 +7,7 @@ import {
   fetchMarketPrice,
   fetchPreferredMarketPrice,
   parsePriceSource,
+  priceLookupSymbol,
   providerOrder,
 } from "../src/lib/market-prices";
 
@@ -174,4 +175,90 @@ test("automatic pricing prioritizes exchange order books over DEX and falls back
     ? json({ pairs: [{ baseToken: { symbol: "ETH" }, priceUsd: "150", liquidity: { usd: 1000 } }] })
     : json({}, false, 503));
   assert.deepEqual(await fetchPreferredMarketPrice("", "ETH"), { price: 150, provider: "dexscreener" });
+});
+
+test("wrapped tickers price as their underlying coin", async () => {
+  assert.equal(priceLookupSymbol("WBTC"), "BTC");
+  assert.equal(priceLookupSymbol("btcb"), "BTC");
+  assert.equal(priceLookupSymbol("WETH/USDT"), "ETH");
+  assert.equal(priceLookupSymbol("STETH"), "ETH");
+  assert.equal(priceLookupSymbol("MSOL"), "SOL");
+  assert.equal(priceLookupSymbol("MATIC"), "POL");
+  assert.equal(priceLookupSymbol("BTC"), "BTC");
+
+  // Binance has no WETHUSDT book, but it does have ETHUSDT.
+  const requested: string[] = [];
+  stubFetch((url) => {
+    requested.push(url);
+    if (url.includes("api.binance.com") && url.includes("symbol=ETHUSDT")) {
+      return json({ bids: [["2994.00", "1"]], asks: [["2995.00", "1"]] });
+    }
+    return json({}, false, 404);
+  });
+  assert.deepEqual(await fetchPreferredMarketPrice("", "WETH"), { price: 2_994.5, provider: "binance" });
+  assert.ok(requested.some((url) => url.includes("symbol=ETHUSDT")));
+  assert.ok(!requested.some((url) => url.includes("WETH")));
+});
+
+test("a transient 503 is retried once; a 400 is not", async () => {
+  let attempts = 0;
+  stubFetch((url) => {
+    if (!url.includes("api.binance.com")) return json({}, false, 404);
+    attempts += 1;
+    return attempts === 1
+      ? json({}, false, 503)
+      : json({ bids: [["99", "1"]], asks: [["101", "1"]] });
+  });
+  assert.equal(await fetchMarketPrice("binance", "ETH", "USDT"), 100);
+  assert.equal(attempts, 2);
+
+  let missing = 0;
+  stubFetch((url) => {
+    if (!url.includes("api.binance.com")) return json({}, false, 404);
+    missing += 1;
+    return json({ msg: "Invalid symbol." }, false, 400);
+  });
+  await assert.rejects(() => fetchMarketPrice("binance", "NOPE", "USDT"));
+  assert.equal(missing, 1, "an unlisted pair must not be retried");
+});
+
+test("a symbol with no USDT pair still prices from a Coinbase/Kraken USD book", async () => {
+  stubFetch((url) => {
+    if (url.includes("api.exchange.coinbase.com") && url.includes("USDT-USD")) {
+      return json({ bids: [["0.9990", "1", 1]], asks: [["1.0010", "1", 1]] });
+    }
+    return json({}, false, 404);
+  });
+  // USDT/USDT does not exist on any exchange; USDT-USD on Coinbase does.
+  assert.deepEqual(await fetchPreferredMarketPrice("", "USDT"), { price: 1.0, provider: "coinbase" });
+});
+
+test("DexScreener prefers a USDT-quoted pool over a deeper pool in another token", async () => {
+  stubFetch((url) => {
+    if (!url.includes("dexscreener")) return json({}, false, 503);
+    return json({
+      pairs: [
+        { baseToken: { symbol: "ETH" }, quoteToken: { symbol: "WETH" }, priceUsd: "999", liquidity: { usd: 10_000 } },
+        { baseToken: { symbol: "ETH" }, quoteToken: { symbol: "USDT" }, priceUsd: "3000", liquidity: { usd: 100 } },
+      ],
+    });
+  });
+  assert.deepEqual(await fetchPreferredMarketPrice("", "ETH"), { price: 3000, provider: "dexscreener" });
+});
+
+test("a race winner aborts the losing providers instead of retrying them", async () => {
+  const calls: string[] = [];
+  stubFetch((url) => {
+    calls.push(url);
+    if (url.includes("api.exchange.coinbase.com")) {
+      return json({ bids: [["99", "1"]], asks: [["101", "1"]] });
+    }
+    return json({}, false, 503);
+  });
+  assert.deepEqual(await fetchPreferredMarketPrice("", "ETH"), { price: 100, provider: "coinbase" });
+  const afterWin = calls.length;
+  // Losers were in their retry back-off when the winner returned; they must
+  // not fire a second attempt after the race has settled.
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  assert.equal(calls.length, afterWin, "no losing provider retries after the race settles");
 });

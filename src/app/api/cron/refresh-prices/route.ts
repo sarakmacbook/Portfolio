@@ -5,7 +5,9 @@ import { refreshPricesWithAlerts } from "@/lib/price-refresh";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// Retries + USD-pair and DEX fallbacks can take a few seconds per asset;
+// 60s cut a slow run off before it could report (or recover) at all.
+export const maxDuration = 120;
 
 const PUBLIC_COOLDOWN_MS = 60_000;
 let lastPublicRunAt = 0;
