@@ -295,6 +295,10 @@ test("alert messages are human readable and currency formatted", () => {
   const failure = formatRefreshFailure("2026-10-22", 3);
   assert.equal(failure.title, "Price refresh failed");
   assert.match(failure.body, /3 assets/);
+
+  const named = formatRefreshFailure("2026-12-20", 4, ["WBTC", "WETH", "WBTC", "USDT"]);
+  assert.match(named.body, /Failed: WBTC, WETH, USDT\./, "the alert names the failed symbols, de-duplicated");
+  assert.match(formatRefreshFailure("2026-12-20", 1, ["BTC"]).body, /1 asset\b/);
 });
 
 test("telegram configuration is validated before use", () => {

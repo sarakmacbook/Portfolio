@@ -2,7 +2,7 @@ import type { CryptoCategory } from "@/db/schema";
 import { fetchBlockscoutTokens } from "@/lib/blockscout";
 import { type DiscoveredToken } from "@/lib/discovered-tokens";
 import { fetchRoutescanTokens } from "@/lib/routescan";
-import { fetchPreferredMarketPrice } from "@/lib/market-prices";
+import { fetchPreferredMarketPrice, priceLookupSymbol } from "@/lib/market-prices";
 import { STABLECOIN_SYMBOLS } from "@/lib/stablecoins";
 import {
   WALLET_CHAIN_LABELS,
@@ -708,14 +708,9 @@ async function resolveSymbolPriceUsd(symbol: string): Promise<number> {
   if (STABLECOIN_SYMBOLS.has(upper)) return 1;
 
   // Map wrapped symbols to their underlying ticker for exchange price lookup.
-  const lookupSymbol =
-    upper === "WBTC" || upper === "BTCB" || upper === "CBBTC"
-      ? "BTC"
-      : upper === "WETH" || upper === "STETH"
-        ? "ETH"
-        : upper === "MSOL" || upper === "JITOSOL"
-          ? "SOL"
-          : upper;
+  // (The refresh path prices the stored symbol through the same map, so a
+  // holding imported from a scan keeps updating after the import.)
+  const lookupSymbol = priceLookupSymbol(upper);
 
   try {
     const { price } = await fetchPreferredMarketPrice("", lookupSymbol, "USDT");

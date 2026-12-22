@@ -25,6 +25,9 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           set -o pipefail
-          curl -fsS --max-time 90 --retry 2 --retry-delay 5 \
+          # Print the server's summary (attempted/refreshed/failed) — a green
+          # run used to hide whether any price actually moved.
+          response="$(curl -fsS --max-time 120 --retry 2 --retry-delay 5 \
             -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${APP_URL%/}/api/cron/refresh-prices"
+            "${APP_URL%/}/api/cron/refresh-prices")"
+          echo "$response"

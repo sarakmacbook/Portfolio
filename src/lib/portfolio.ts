@@ -436,6 +436,15 @@ export async function ensureDailySnapshot(snapshotDate = today()) {
   return list;
 }
 
+/** One asset a refresh tried and could not price, with the reason it failed. */
+export type RefreshFailure = {
+  id: number;
+  name: string;
+  symbol: string;
+  type: "crypto" | "stock";
+  error: string;
+};
+
 export type DailySnapshotRunResult = {
   date: string;
   totalAssets: number;
@@ -447,7 +456,18 @@ export type DailySnapshotRunResult = {
   attemptedStocks: number;
   refreshedStocks: number;
   snapshottedAssets: number;
+  /** Assets attempted but unpriced this run; their stored price was kept. */
+  failed: RefreshFailure[];
 };
+
+/** Raw network errors ("fetch failed", timeouts) say nothing useful — name the provider instead. */
+function describePriceError(error: unknown): string {
+  const message = error instanceof Error ? error.message.trim() : "";
+  if (!message || /^(fetch failed|aborted|timeout|timed out|network error)$/i.test(message)) {
+    return "Price provider is unreachable";
+  }
+  return message;
+}
 
 /**
  * Crypto assets a refresh run fetches.
@@ -498,9 +518,12 @@ export async function runDailyPriceSnapshot(
 
   let refreshedCrypto = 0;
   let refreshedStocks = 0;
+  const failed: RefreshFailure[] = [];
 
   // Stocks and crypto share the same write-back step, so a symbol that fails on
-  // one side never blocks the other.
+  // one side never blocks the other. Failures are recorded, not swallowed: a
+  // "0 of 4 refreshed" run used to leave no trace of which symbols failed or
+  // why, so the next refresh could not tell a dead symbol from a flaky day.
   const found: Array<{ id: number; price: number }> = [];
 
   await Promise.all([
@@ -511,16 +534,24 @@ export async function runDailyPriceSnapshot(
           try {
             // The exchange picked when the asset was added goes first.
             const { price } = await fetchPreferredMarketPrice(asset.priceSource, asset.symbol, "USDT");
-            return { id: asset.id, price };
-          } catch {
-            return { id: asset.id, price: null };
+            return { asset, price, error: null as string | null };
+          } catch (error) {
+            return { asset, price: null as number | null, error: describePriceError(error) };
           }
         }),
       );
       for (const result of results) {
         if (result.price !== null) {
           refreshedCrypto += 1;
-          found.push({ id: result.id, price: result.price });
+          found.push({ id: result.asset.id, price: result.price });
+        } else {
+          failed.push({
+            id: result.asset.id,
+            name: result.asset.name,
+            symbol: result.asset.symbol,
+            type: "crypto",
+            error: result.error ?? "Price unavailable",
+          });
         }
       }
     })(),
@@ -530,16 +561,24 @@ export async function runDailyPriceSnapshot(
         stockTargets.map(async (asset) => {
           try {
             const quote = await fetchStockQuote(asset.symbol);
-            return { id: asset.id, price: quote.price };
-          } catch {
-            return { id: asset.id, price: null };
+            return { asset, price: quote.price, error: null as string | null };
+          } catch (error) {
+            return { asset, price: null as number | null, error: describePriceError(error) };
           }
         }),
       );
       for (const result of results) {
         if (result.price !== null) {
           refreshedStocks += 1;
-          found.push({ id: result.id, price: result.price });
+          found.push({ id: result.asset.id, price: result.price });
+        } else {
+          failed.push({
+            id: result.asset.id,
+            name: result.asset.name,
+            symbol: result.asset.symbol,
+            type: "stock",
+            error: result.error ?? "Price unavailable",
+          });
         }
       }
     })(),
@@ -569,6 +608,7 @@ export async function runDailyPriceSnapshot(
     attemptedStocks: stockTargets.length,
     refreshedStocks,
     snapshottedAssets,
+    failed,
   };
 }
 

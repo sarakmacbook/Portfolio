@@ -1103,10 +1103,18 @@ export function formatPriceMove(move: PriceMove): { title: string; body: string 
   };
 }
 
-export function formatRefreshFailure(date: string, attempted: number): { title: string; body: string } {
+export function formatRefreshFailure(
+  date: string,
+  attempted: number,
+  symbols?: readonly string[],
+): { title: string; body: string } {
+  const unique = [...new Set((symbols ?? []).map((symbol) => symbol.trim()).filter(Boolean))];
+  const named = unique.length
+    ? ` Failed: ${unique.slice(0, 8).join(", ")}${unique.length > 8 ? ", …" : ""}.`
+    : "";
   return {
     title: "Price refresh failed",
-    body: `No live price could be fetched for ${attempted} asset${attempted === 1 ? "" : "s"} on ${date}. Prices were left unchanged and will be retried on the next refresh.`,
+    body: `No live price could be fetched for ${attempted} asset${attempted === 1 ? "" : "s"} on ${date}.${named} Prices were left unchanged and will be retried on the next refresh.`,
   };
 }
 
